@@ -1,0 +1,68 @@
+# cargo-deny configuration: https://embarkstudios.github.io/cargo-deny/
+# Run locally with: cargo deny check
+
+[graph]
+all-features = true
+
+[advisories]
+# Security vulnerabilities fail the check by default.
+# Yanked crate versions also fail it.
+yanked = "deny"
+ignore = [
+    # basic-toml is unmaintained. It only comes in through uniffi_bindgen (the
+    # binding generator, enabled by ferry-ffi's `cli` feature), which is a
+    # build tool and not part of the shipped library. It can't be upgraded
+    # while uniffi is pinned for uniffi-bindgen-cs. Revisit on the next UniFFI
+    # upgrade.
+    { id = "RUSTSEC-2026-0374", reason = "build-time only, via uniffi_bindgen; uniffi is pinned" },
+]
+
+[licenses]
+# The project is "MIT OR Apache-2.0". Only permissive licenses that can be
+# shipped in closed app stores (Apple, Google, Microsoft) are allowed.
+# Add a license here only after checking it is compatible.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+]
+confidence-threshold = 0.9
+# Some allowed licenses (BSD, ISC) aren't used yet but are common in the
+# networking and crypto crates planned in architecture.md §9.
+unused-allowed-license = "allow"
+
+# UniFFI is MPL-2.0: copyleft per file, so changes to UniFFI's own files must
+# be shared, but using it unchanged in a closed app-store build is fine.
+# Allowed only for the UniFFI crates, not globally.
+exceptions = [
+    { crate = "uniffi", allow = ["MPL-2.0"] },
+    { crate = "uniffi_bindgen", allow = ["MPL-2.0"] },
+    { crate = "uniffi_core", allow = ["MPL-2.0"] },
+    { crate = "uniffi_internal_macros", allow = ["MPL-2.0"] },
+    { crate = "uniffi_macros", allow = ["MPL-2.0"] },
+    { crate = "uniffi_meta", allow = ["MPL-2.0"] },
+    { crate = "uniffi_pipeline", allow = ["MPL-2.0"] },
+    { crate = "uniffi_udl", allow = ["MPL-2.0"] },
+]
+
+[licenses.private]
+# Our own crates are not published, so they are not license-checked.
+ignore = true
+
+[bans]
+# Several versions of the same crate make builds bigger and slower. Warn now;
+# consider "deny" once the dependency tree settles.
+multiple-versions = "warn"
+wildcards = "deny"
+# Workspace path dependencies have no version; that's fine for private crates.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

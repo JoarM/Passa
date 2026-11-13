@@ -1,10 +1,86 @@
 # Roadmap
 
-Planned work and follow-ups that have come up during design. For product goals see [mission.md](mission.md). For the protocol see [protocol.md](protocol.md).
+The steps to reach v1.0, followed by a backlog of work planned for after v1.0. For product goals see [mission.md](mission.md), for the protocol see [protocol.md](protocol.md), and for the code structure see [architecture.md](architecture.md).
 
-## Naming
+Milestones are listed in dependency order. Milestones 1–4 build Rust crates that don't depend on each other much and can partly run in parallel. The four platform apps (milestones 7–10) can also be built in parallel once milestone 6 is done.
 
-- [ ] **Choose the product name and replace the placeholder "Ferry".** Do this before the first public release, because the name is part of the wire protocol and changing it later breaks compatibility. Places that use it:
+---
+
+## v1.0
+
+### Milestone 0: Foundations
+
+Set up the repository so every later step is built, tested and checked automatically.
+
+- [x] **Create the Rust workspace** with the 9 crates from architecture.md §3. Rust toolchain pinned to 1.100.0.
+- [x] **Add a `buf.yaml` config** with `STANDARD` lint rules and `FILE` breaking-change rules. `buf lint` passes.
+- [x] **Decide how to handle `FILE_ERROR_NONE`.** Renamed to `FILE_ERROR_UNSPECIFIED`, which means success, so the schema follows buf's default lint rules.
+- [x] **Initialize the git repository** and make the first commit, including `Cargo.lock`. Default branch `master`, remote `github.com/JoarM/Ferry`.
+- [x] **Choose a license:** `MIT OR Apache-2.0`, with `LICENSE-MIT` and `LICENSE-APACHE` files.
+- [x] **Set up CI** with GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) on Windows, macOS and Linux runners: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`.
+- [x] **Run `buf lint`, `buf format` and `buf breaking` in CI.** On pull requests, the breaking-change check compares against the base branch and enforces the rules in protocol.md §10.
+- [x] **Check dependencies in CI** with `cargo deny` ([`deny.toml`](deny.toml)): licenses, security advisories, duplicate versions and sources. UniFFI's MPL-2.0 license is allowed only for the UniFFI crates. One advisory is ignored: `basic-toml` is unmaintained, but it only comes in through the binding generator. Revisit it on the next UniFFI upgrade.
+- [ ] **Push and confirm the first CI run passes on GitHub.** All steps pass locally, but the workflow hasn't run on GitHub yet.
+
+**Done when:** every push is built, linted and tested on all three desktop operating systems.
+
+### Milestone 1: Protocol logic (`ferry-protocol`)
+
+All protocol rules that can be checked without a network (architecture.md §3.2).
+
+- [ ] Length-prefixed framing for `Envelope` and `FileHeader`, with the 16 MiB limit (protocol.md §5).
+- [ ] Offer validation: unique IDs, totals, and the path rules in §8.1.
+- [ ] `SenderSession` and `ReceiverSession` state machines covering Hello, Offer, accept/decline, file results, completion, cancellation and every timeout (§6).
+- [ ] Verification code calculation (§7.3), with fixed test vectors.
+- [ ] Property tests (`proptest`) for the state machines and framing.
+- [ ] `cargo-fuzz` targets for envelope decoding and path validation.
+
+**Done when:** every transition and error case in protocol.md §6 has a test.
+
+### Milestone 2: Identity and storage
+
+- [ ] `ferry-identity`: Ed25519 key generation, self-signed certificate, fingerprint and its display formats (§2), and the `SecretStore` interface.
+- [ ] `ferry-storage`: the `StorageProvider` interface and `FsStorage` (architecture.md §3.4, §5.1): `.ferrypart` temporary files, atomic rename, ` (1)` names on conflict, fixing names Windows can't store, walking folders when sending, and free-space checks.
+- [ ] Tests for both on a temporary folder, including Windows-specific names and paths.
+
+**Done when:** a device has a lasting identity, and received files are written safely with no partial files left behind.
+
+### Milestone 3: Transport (`ferry-transport`)
+
+- [ ] `quinn` endpoint with mutual TLS 1.3 that accepts only Ed25519 certificates and passes the peer's fingerprint to the application (§2.3, §4.1).
+- [ ] Connection driver that runs the `ferry-protocol` sessions over the control stream.
+- [ ] File streams with BLAKE3 hashing and at most 4 files sent at once (§6.4).
+- [ ] Trying all of a device's addresses in parallel ("happy eyeballs"), the 5 s handshake timeout and the "UDP may be blocked" error (§4.2).
+- [ ] Integration tests that run two endpoints over loopback.
+
+**Done when:** two endpoints in one process can transfer files with verified hashes, and cancelling works from either side.
+
+### Milestone 4: Discovery (`ferry-discovery`)
+
+- [ ] mDNS advertising and browsing of `_ferry._udp` (§3.1).
+- [ ] UDP multicast/broadcast fallback (§3.2).
+- [ ] External source for peers reported by the platform (for iOS).
+- [ ] Peer table that merges sources by device ID and expires stale devices.
+- [ ] Creating and parsing the `ferry://` pairing URI used in QR codes, and manual address entry (§3.3).
+
+**Done when:** devices on the same network find each other through mDNS, and through the UDP fallback when mDNS is blocked.
+
+### Milestone 5: Engine and CLI
+
+- [ ] `ferry-core` engine (architecture.md §3.7): tokio runtime, engine task, device list, transfer registry and the command/event API.
+- [ ] Trust store and settings (JSON, written atomically). Trusted devices' offers are accepted automatically; unknown devices' offers prompt the user; blocked devices are declined (§7.2).
+- [ ] Marking a device as trusted during a transfer, with verification codes (§7.3), and trusting through a QR code.
+- [ ] Rate limits and the one-prompt-per-sender rule (§11).
+- [ ] `ferry-cli` with `listen`, `send` and `devices` commands.
+- [ ] **Cross-machine test:** transfer large files and folders between Windows and macOS using `ferry-cli`, over Wi-Fi and Ethernet.
+
+**Done when:** two `ferry-cli` nodes on different machines and operating systems find each other and transfer files with the full trust flow, using no platform UI.
+
+### Milestone 6: Bindings (`ferry-ffi`)
+
+Before starting:
+
+- [ ] **Choose the product name and replace the placeholder "Ferry".** Do this before the platform apps, because the name also sets app bundle IDs and store listings, and it's part of the wire protocol, so changing it after release breaks compatibility. Places that use it:
   - mDNS service type `_ferry._udp` (protocol.md §3.1)
   - UDP announcement magic `FRY1` (§3.2)
   - QR code URI scheme `ferry://` (§3.3)
@@ -13,10 +89,78 @@ Planned work and follow-ups that have come up during design. For product goals s
   - Verification code domain string `"ferry-sas-v1"` (§7.3)
   - Certificate CN `ferry-device` (§2.1)
   - Protobuf package `ferry.v1` and the `proto/ferry/` folder
+  - Crate names `ferry-*`
 
   Also check that the new name doesn't clash with an existing mDNS service type.
 
-## Protocol
+Then:
+
+- [ ] The full FFI API from architecture.md §4: `FerryCore`, commands, `SendItem`, events, and the `EventListener`, `StorageProvider` and `SecretStore` interfaces.
+- [ ] Build scripts: `.dll` plus C# bindings via `uniffi-bindgen-cs`; XCFramework plus a Swift package; `cargo-ndk` `.so` files plus a Kotlin library module.
+- [ ] **Manage the UniFFI version.** `uniffi-bindgen-cs` lags behind new UniFFI releases, so the workspace pins `uniffi` to a version it supports (architecture.md §9).
+  - [x] Pin the exact `uniffi` version (`=0.32.0`) in the workspace `Cargo.toml`, with a comment explaining why.
+  - [ ] Pin the `uniffi-bindgen-cs` version (`v0.12.0+v0.32.0`) in the build scripts.
+  - [ ] Confirm which UniFFI features `uniffi-bindgen-cs` supports, and avoid any it doesn't (likely async functions, which the API already avoids).
+  - Before any future UniFFI upgrade, check that a compatible `uniffi-bindgen-cs` release exists, and run the binding tests on all platforms. If `uniffi-bindgen-cs` stops being maintained, the fallback is csbindgen with a hand-written C interface for Windows only.
+- [ ] Binding tests on each platform (xUnit, XCTest, JUnit) that run a basic transfer against a `ferry-cli` peer.
+- [ ] Build the bindings in CI.
+
+**Done when:** each platform can load the library and transfer a file through generated bindings.
+
+### Milestones 7–10: Platform apps
+
+Each app needs the same core features:
+
+- Device list with names, device types and trust state.
+- Sending files and folders, by picking files and by dragging and dropping where the platform supports it.
+- The incoming offer prompt, showing the sender, short fingerprint, file count, size and first few file names.
+- Progress, speed and the result for each transfer, with cancelling.
+- Trusting, removing trust from and blocking devices, including comparing verification codes and pairing by QR code or manual address.
+- Settings: device name, receive folder, turning receiving on or off.
+- Clear errors for blocked UDP, a port that's already in use, and missing permissions.
+
+Plus the platform work from architecture.md §6:
+
+#### Milestone 7: Windows (WinUI 3 / C#)
+
+- [ ] App with the core features above.
+- [ ] `SecretStore` using DPAPI.
+- [ ] Network change detection.
+- [ ] Tray icon for receiving in the background.
+- [ ] Explorer "Send to" item.
+- [ ] Installer (MSIX) that adds the firewall rule.
+
+#### Milestone 8: macOS (SwiftUI)
+
+- [ ] App with the core features above.
+- [ ] `SecretStore` using the Keychain.
+- [ ] Receive folder saved as a security-scoped bookmark (sandbox).
+- [ ] Local Network permission flow.
+- [ ] Menu bar item.
+- [ ] Share menu extension.
+
+#### Milestone 9: Android (Kotlin / Compose)
+
+- [ ] App with the core features above.
+- [ ] `StorageProvider` using SAF for sending and MediaStore Downloads (pending entries) for receiving.
+- [ ] `SecretStore` using an Android Keystore-wrapped key.
+- [ ] Multicast lock while discovering.
+- [ ] Foreground service during transfers.
+- [ ] Runtime permissions (nearby Wi-Fi devices or location depending on API level, notifications).
+- [ ] Share target (`ACTION_SEND`).
+
+#### Milestone 10: iOS (SwiftUI)
+
+- [ ] App with the core features above. Receives only while in the foreground.
+- [ ] `StorageProvider` using security-scoped URLs for sending and the Documents folder for receiving (visible in the Files app).
+- [ ] `SecretStore` using the Keychain, with a shared access group.
+- [ ] Bonjour discovery with `NWListener`/`NWBrowser`, reported to the core.
+- [ ] Local Network permission and the Bonjour service in `Info.plist`.
+- [ ] Share extension with its own send-only core, sharing the identity and trust store through an App Group.
+
+**Done when (each app):** a user can send and receive files with every other platform.
+
+### Milestone 11: Hardening
 
 - [ ] **Check the estimated numbers through testing.** These were set without measurements and should be tested on real devices and networks:
 
@@ -33,20 +177,43 @@ Planned work and follow-ups that have come up during design. For product goals s
   | Max control message size | 16 MiB | §5.1 |
   | Rate limit for unknown senders | 3 offers/min | §11 |
 
-  Also check that the port and multicast group aren't already used by other common software. Consider registering the port with IANA once the name is final.
+  Also check that the port and multicast group aren't already used by other common software.
+- [ ] **Performance:** reach at least 80% of the available network speed on Wi-Fi and gigabit Ethernet (mission.md success criteria), with multi-GB files and with thousands of small files.
+- [ ] **Network test matrix:** home routers, mesh Wi-Fi, guest networks, networks that block multicast, IPv6-only, and VPNs turned on.
+- [ ] **Reliability:** interrupted transfers (Wi-Fi drop, sleep, app closed) fail cleanly and leave no partial files.
+- [ ] **Security review** of the TLS verifier, trust flow, path validation and rate limits, plus a long fuzzing run.
+- [ ] **Usability test:** new users send their first file without instructions in under 10 seconds (mission.md).
 
-- [ ] **Define how to trust a device outside a transfer.** Right now verification codes (§7.3) are only compared during a transfer, over its control stream. Users should also be able to trust a device from the device list without sending anything. Likely approach: a connection that sends only `Hello` followed by `TrustRequest` / `TrustConfirm`, with no `Offer`. This means relaxing the rule in §6.2 that each connection carries exactly one `Offer`. Also decide whether trusting a device should offer to set up trust in the other direction too.
+**Done when:** every success criterion in mission.md is met on all four platforms.
 
-## Bindings
+### Milestone 12: Release
 
-- [ ] **Manage the UniFFI version.** `uniffi-bindgen-cs` (the C# generator for Windows) lags behind new UniFFI releases, so the whole workspace has to pin `uniffi` to a version it supports (architecture.md §9). Swift and Kotlin can't use newer UniFFI features until the C# generator catches up.
-  - Pin the exact `uniffi` version in the workspace `Cargo.toml`, and the `uniffi-bindgen-cs` version in the build scripts, with a comment explaining why.
-  - Before upgrading UniFFI, check that a compatible `uniffi-bindgen-cs` release exists, and run the binding tests on all platforms (architecture.md §8).
-  - Avoid UniFFI features the C# generator doesn't support (e.g. async functions). This is already the plan, since the API uses synchronous commands and an event listener.
-  - If `uniffi-bindgen-cs` stops being maintained, the fallback is csbindgen with a hand-written C ABI layer for Windows only.
+- [ ] Code signing and notarization: Windows certificate, Apple Developer ID, Android signing key.
+- [ ] Store listings: Microsoft Store, Mac App Store (or notarized direct download), Google Play, App Store.
+- [ ] Privacy policy (no data leaves the local network) and the App Store privacy labels.
+- [ ] Website or project page with downloads.
+- [ ] Publish protocol.md as a stable v1.0 spec.
 
-## Protobuf tooling
+**Done when:** v1.0 is available on Windows, macOS, Android and iOS.
 
-- [x] **Add a `buf.yaml` config.** Added with the Rust workspace: `STANDARD` lint rules and `FILE` breaking-change rules. `buf lint` passes.
-- [ ] **Run `buf lint` and `buf breaking` in CI.** No CI exists yet. The breaking-change check should compare against the main branch (`buf breaking --against '.git#branch=main'`) and enforces the rules in protocol.md §10.
-- [x] **Decide how to handle `FILE_ERROR_NONE`.** Renamed to `FILE_ERROR_UNSPECIFIED`, which means success (no error), so it follows buf's default lint rules with no exceptions.
+---
+
+## Backlog (after v1.0)
+
+Not required for v1.0. Listed roughly in order of expected value.
+
+### Features
+
+- **Linux app.** The Rust core already runs on Linux, so this needs a UI (e.g. GTK 4 or Qt) and packaging (Flatpak). Listed as a non-goal for v1 in mission.md.
+- **Resuming interrupted transfers.** `FileHeader.offset` already exists. A `"resume"` capability would let the receiver report how many bytes it already has (protocol.md §12).
+- **Trusting a device outside a transfer.** In v1.0, verification codes (§7.3) are only compared during a transfer, over its control stream. Users should also be able to trust a device from the device list without sending anything. Likely approach: a connection that sends only `Hello` followed by `TrustRequest` / `TrustConfirm`, with no `Offer`. This means relaxing the rule in §6.2 that each connection carries exactly one `Offer`. Also decide whether trusting a device should offer to set up trust in the other direction too.
+- **Accepting part of an offer**, so the receiver can pick which files to receive. `OfferResponse` field 4 (`accepted_entry_ids`) is already reserved (protocol.md §12).
+- **Sending text and links.** Out of scope for v1 (mission.md non-goals).
+- **Browser fallback** for devices without the app, through a local web page opened from a QR code (mission.md non-goals).
+- **Receiving in the background on iOS**, if the platform allows a reasonable way to do it.
+
+### Protocol and networking
+
+- **TCP + TLS fallback** for networks that block UDP. The protocol already avoids QUIC-specific features to allow this (protocol.md §4.2).
+- **UDP fallback discovery on iOS**, which would need Apple's multicast networking entitlement.
+- **Register the QUIC port with IANA** once the product name is final.
