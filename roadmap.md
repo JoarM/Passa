@@ -20,7 +20,8 @@ Set up the repository so every later step is built, tested and checked automatic
 - [x] **Set up CI** with GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) on Windows, macOS and Linux runners: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`.
 - [x] **Run `buf lint`, `buf format` and `buf breaking` in CI.** On pull requests, the breaking-change check compares against the base branch and enforces the rules in protocol.md §10.
 - [x] **Check dependencies in CI** with `cargo deny` ([`deny.toml`](deny.toml)): licenses, security advisories, duplicate versions and sources. UniFFI's MPL-2.0 license is allowed only for the UniFFI crates. One advisory is ignored: `basic-toml` is unmaintained, but it only comes in through the binding generator. Revisit it on the next UniFFI upgrade.
-- [ ] **Push and confirm the first CI run passes on GitHub.** All steps pass locally, but the workflow hasn't run on GitHub yet.
+- [x] **Push and confirm the first CI run passes on GitHub.** Passed on commit `8d6f3a1`.
+- [x] **Normalize line endings** with [`.gitattributes`](.gitattributes): LF everywhere, CRLF only for Windows scripts and `.sln` files.
 
 **Done when:** every push is built, linted and tested on all three desktop operating systems.
 
@@ -28,12 +29,14 @@ Set up the repository so every later step is built, tested and checked automatic
 
 All protocol rules that can be checked without a network (architecture.md §3.2).
 
-- [ ] Length-prefixed framing for `Envelope` and `FileHeader`, with the 16 MiB limit (protocol.md §5).
-- [ ] Offer validation: unique IDs, totals, and the path rules in §8.1.
-- [ ] `SenderSession` and `ReceiverSession` state machines covering Hello, Offer, accept/decline, file results, completion, cancellation and every timeout (§6).
-- [ ] Verification code calculation (§7.3), with fixed test vectors.
-- [ ] Property tests (`proptest`) for the state machines and framing.
-- [ ] `cargo-fuzz` targets for envelope decoding and path validation.
+- [x] Length-prefixed framing for `Envelope` and `FileHeader`, with the 16 MiB limit (protocol.md §5).
+- [x] Offer validation: unique IDs, totals, and the path rules in §8.1. Added a rule: no entry may be inside a path declared as a file.
+- [x] `SenderSession` and `ReceiverSession` state machines covering Hello, Offer, accept/decline, file results, completion, cancellation, verification codes and every timeout (§6, §7.3).
+- [x] Verification code calculation (§7.3), with test vectors checked against an independent SHA-256 implementation.
+- [x] Property tests (`proptest`) for framing, paths, offers and the state machines.
+- [x] `cargo-fuzz` targets for envelope decoding, path validation, offer validation and the receiver session, run for 60 s each in CI.
+- [x] Spec gaps found while implementing are now in protocol.md: the Offer and OfferResponse timeouts, the receiver lingering before it closes, ignoring unknown message types after Hello, cancelling before the Offer, failure handling in §6.4, and the trust exchange steps in §7.3.
+- [ ] Confirm the fuzz job passes on GitHub. The targets compile locally, but cargo-fuzz isn't set up on this Windows machine.
 
 **Done when:** every transition and error case in protocol.md §6 has a test.
 
@@ -172,7 +175,10 @@ Plus the platform work from architecture.md §6:
   | QUIC idle timeout / keep-alive | 30 s / 10 s | §4.1 |
   | QUIC handshake timeout | 5 s | §4.2 |
   | Hello timeout | 10 s | §6.1 |
+  | Offer timeout (after Hello) | 10 s | §6.2 |
   | User prompt timeout | 120 s | §6.3 |
+  | OfferResponse timeout | 130 s | §6.3 |
+  | Receiver linger before closing | 10 s | §6.5 |
   | Concurrent file streams | 4 | §6.4 |
   | Max control message size | 16 MiB | §5.1 |
   | Rate limit for unknown senders | 3 offers/min | §11 |

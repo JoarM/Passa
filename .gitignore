@@ -1,6 +1,12 @@
 # Rust
 /target/
 
+# Fuzzing output (cargo-fuzz)
+/fuzz/target/
+/fuzz/corpus/
+/fuzz/artifacts/
+/fuzz/coverage/
+
 # Generated bindings are built by each platform, never committed
 # (architecture.md §7).
 /platforms/**/generated/

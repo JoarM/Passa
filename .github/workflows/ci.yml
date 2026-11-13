@@ -71,3 +71,37 @@ jobs:
         with:
           # Settings, including all-features, are in deny.toml.
           command: check
+
+  fuzz:
+    name: Fuzz (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [decode_envelope, validate_path, validate_offer, receiver_session]
+    steps:
+      - uses: actions/checkout@v6
+
+      # cargo-fuzz needs nightly; it overrides rust-toolchain.toml with +nightly.
+      - name: Install nightly Rust
+        run: rustup toolchain install nightly --profile minimal
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+
+      # A short smoke run on every push. Longer runs are part of the
+      # Milestone 11 security review.
+      - name: Fuzz for 60 seconds
+        run: cargo +nightly fuzz run ${{ matrix.target }} -- -max_total_time=60
+
+      - name: Upload crash inputs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-artifacts-${{ matrix.target }}
+          path: fuzz/artifacts/

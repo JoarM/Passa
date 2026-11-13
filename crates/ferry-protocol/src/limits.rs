@@ -34,15 +34,28 @@ pub const QUIC_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 /// Largest encoded control message or file header (§5.1).
 pub const MAX_MESSAGE_SIZE: usize = 16 * 1024 * 1024;
 
-/// Session timeouts (§6.1, §6.3).
+/// Session timeouts (§6.1, §6.2, §6.3).
 pub const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long the receiver waits for the Offer after the Hello exchange.
+pub const OFFER_TIMEOUT: Duration = Duration::from_secs(10);
 pub const USER_PROMPT_TIMEOUT: Duration = Duration::from_secs(120);
+/// How long the sender waits for OfferResponse: the prompt timeout plus a
+/// margin for the receiver's own timeout to fire first.
+pub const OFFER_RESPONSE_TIMEOUT: Duration = Duration::from_secs(130);
+/// How long the receiver waits for the sender to close the connection after
+/// its last message, before closing it itself (§6.5). Closing at once could
+/// lose that message.
+pub const LINGER_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// How many file streams a sender keeps open at once (§6.4).
 pub const MAX_CONCURRENT_FILE_STREAMS: usize = 4;
 
 /// Offers per minute accepted from unknown senders (§11).
 pub const UNKNOWN_SENDER_OFFERS_PER_MINUTE: u32 = 3;
+
+/// Path limits for offer entries (§8.1).
+pub const MAX_PATH_BYTES: usize = 4_096;
+pub const MAX_PATH_COMPONENT_BYTES: usize = 255;
 
 /// Temporary file extension for incoming files (§6.4).
 pub const PARTIAL_FILE_EXTENSION: &str = "ferrypart";

@@ -1,0 +1,46 @@
+[package]
+name = "ferry-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Not part of the main workspace: fuzzing needs a nightly compiler.
+# Run with: cargo +nightly fuzz run <target>
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+prost = "0.14.6"
+ferry-protocol = { path = "../crates/ferry-protocol" }
+
+[[bin]]
+name = "decode_envelope"
+path = "fuzz_targets/decode_envelope.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "validate_path"
+path = "fuzz_targets/validate_path.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "validate_offer"
+path = "fuzz_targets/validate_offer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "receiver_session"
+path = "fuzz_targets/receiver_session.rs"
+test = false
+doc = false
+bench = false

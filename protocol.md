@@ -171,15 +171,16 @@ To keep a TCP + TLS fallback possible later, this protocol uses only ordered byt
 
 ### 6.1 Hello and version negotiation
 
-1. Both sides send `Hello` as their first control message. The sender sends first.
+1. Both sides send `Hello` as their first control message. The sender sends first; the receiver sends its `Hello` when the sender's arrives.
 2. `Hello.protocol_version` is the **minor** version. The major version has already been agreed through ALPN. Each side uses `min(own, peer)` minor version.
 3. `Hello.capabilities` is a list of optional features, as strings (e.g. `"resume"`). A feature is only used if both sides list it. v1.0 defines no capabilities.
 4. If a side receives any other message before `Hello`, it MUST close the connection with `PROTOCOL_ERROR`.
 5. If `Hello` hasn't arrived within **10 s**, close the connection with `TIMEOUT`.
+6. After `Hello`, an `Envelope` whose message type is unknown (from a newer protocol version) MUST be ignored. Before `Hello`, it is a `PROTOCOL_ERROR` like any other message.
 
 ### 6.2 Offer
 
-After `Hello`, the sender sends exactly one `Offer` per connection:
+After the receiver's `Hello` arrives, the sender sends exactly one `Offer` per connection. If the receiver doesn't get the `Offer` within **10 s** of its `Hello`, it closes the connection with `TIMEOUT`.
 
 - `transfer_id`: 16 random bytes.
 - `entries`: every file and directory being sent. For each one:
@@ -190,15 +191,26 @@ After `Hello`, the sender sends exactly one `Offer` per connection:
   - `modified_unix_ms`: optional, preserved if the receiver can.
 - `total_size`, `total_count`: both MUST match the sum and count of `entries`.
 
-The receiver MUST check that the offer is valid (paths, unique IDs, totals) before showing it to the user. If it is not valid, reject it with `INVALID_OFFER`.
+The receiver MUST check that the offer is valid before showing it to the user. If it is not valid, it answers `OfferResponse` with `INVALID_OFFER`. An offer is invalid if:
+
+- `transfer_id` is not exactly 16 bytes;
+- it has no entries;
+- two entries have the same `entry_id`;
+- an entry's `kind` is unspecified or unknown;
+- a directory has a non-zero `size`;
+- any path breaks the rules in §8.1;
+- the sizes add up to more than 2⁶⁴ − 1, or `total_size` or `total_count` doesn't match the entries.
+
+The sender SHOULD check its own offer with the same rules before sending it.
 
 ### 6.3 Accepting
 
 - **Sender is trusted:** the receiver accepts immediately.
 - **Otherwise:** the receiver shows a prompt with the sender's name, short fingerprint, number of files, total size and the first few file names. The user can Accept or Decline.
-- The receiver sends `OfferResponse` with `ACCEPTED`, `DECLINED`, `BUSY` (already receiving a transfer from this sender), or `INSUFFICIENT_SPACE`.
+- The receiver sends `OfferResponse` with `ACCEPTED`, `DECLINED`, `BUSY` (already receiving a transfer from this sender, or rate-limited, §11), or `INSUFFICIENT_SPACE`.
 - If the user doesn't answer within **120 s**, the receiver sends `DECLINED` with reason `TIMEOUT`.
-- If the response is anything but `ACCEPTED`, the sender closes the connection.
+- If the response is anything but `ACCEPTED`, the sender closes the connection with `OK`. A status the sender doesn't know (from a newer version) counts as `DECLINED`.
+- If the sender gets no `OfferResponse` within **130 s** of sending the `Offer`, it closes the connection with `TIMEOUT`. This is longer than the receiver's prompt timeout, so the receiver's `DECLINED` normally arrives first.
 
 ### 6.4 Sending files
 
@@ -210,18 +222,28 @@ The receiver MUST check that the offer is valid (paths, unique IDs, totals) befo
    - checks that exactly `size` bytes were received and that the hash matches;
    - then atomically renames the temporary file to its final name (§8.3);
    - and replies with `FileResult { entry_id, OK | HASH_MISMATCH | SIZE_MISMATCH | WRITE_FAILED }`.
-5. If a single file fails, the transfer continues with the others. v1 does not retry files.
+5. Directories and empty files have no stream. Once the offer is accepted, the receiver creates them and sends a `FileResult` for each one too, so **every entry gets exactly one `FileResult`**.
+6. If a single file fails, the transfer continues with the others. v1 does not retry files.
 
-If a file changes on the sender's disk while it's being sent, the bytes and hash may not match the size declared in the offer. In that case the sender MUST reset that file's stream and send `FileDone` with `error = SOURCE_CHANGED`.
+`FileDone` and the end of the file's stream may arrive in either order. The receiver verifies the file once it has both.
+
+**Failures:**
+
+- If reading a file fails on the sender (`READ_FAILED`), or the file changes on the sender's disk while it's being sent so the bytes and hash may not match the declared size (`SOURCE_CHANGED`), the sender MUST reset that file's stream and send `FileDone` with that `error` and an empty hash. The receiver discards the file and replies with a `FileResult` carrying the same error.
+- If the receiver can't write a file, it stops the stream with `WRITE_FAILED`, discards the file and sends `FileResult` with `WRITE_FAILED`, possibly before the sender has sent `FileDone`. The sender then stops sending that file and continues with the next.
+- A `FileResult` that reports success for a file whose `FileDone` hasn't been sent yet is a `PROTOCOL_ERROR`.
+- A `FileError` value the receiver doesn't know (from a newer version) counts as a failure, never as success.
 
 ### 6.5 Completion
 
-- When every entry has a `FileResult`, the receiver sends `TransferResult` with how many files succeeded and failed.
+- When every entry has a `FileResult`, the receiver sends `TransferResult` with how many files succeeded and failed. The counts MUST match the `FileResult`s; if they don't, the sender closes with `PROTOCOL_ERROR`.
 - The sender then closes the connection with code `0` (`OK`).
+- **Lingering:** after its last message (a `TransferResult`, or an `OfferResponse` that isn't `ACCEPTED`), the receiver does not close the connection itself, because closing at once could lose that message. It waits up to **10 s** for the sender to close, then closes with `OK`.
 
 ### 6.6 Cancellation
 
-- Either side can send `Cancel { reason }` at any time, then close the connection with code `CANCELLED`.
+- Either side can send `Cancel { reason }` at any time after its `Hello`, then close the connection with code `CANCELLED`. The side that receives `Cancel` also closes with `CANCELLED`.
+- A receiver that cancels before the `Offer` arrives doesn't know the `transfer_id` yet, so it sends `Cancel` with an empty `transfer_id`. A receiver that cancels before sending its `Hello` just closes with `CANCELLED`.
 - The receiver MUST delete all `.ferrypart` files for the transfer. Files already completed are kept.
 - If the connection drops before `TransferResult`, both sides treat the transfer as cancelled.
 
@@ -255,7 +277,22 @@ To protect against an attacker on the same network intercepting the first connec
 code = uint32_be( SHA-256( "ferry-sas-v1" ‖ min(fp_a, fp_b) ‖ max(fp_a, fp_b) )[0..4] ) mod 1 000 000
 ```
 
-Both devices show the code (the peer shows it using a `TrustRequest` / `TrustConfirm` exchange on the control stream), and the user confirms that the codes match. If an attacker were intercepting the connection, the fingerprints on each side would differ, so the codes would not match.
+The exchange happens on the control stream of an existing connection, at any time after `Hello`:
+
+1. The device whose user wants to trust the peer (A) sends `TrustRequest` and shows the code.
+2. The peer (B) shows the same code when the `TrustRequest` arrives.
+3. A's user compares the two screens and confirms whether the codes match. A sends `TrustConfirm { matched }`, and B stops showing the code.
+4. If they matched, A adds B to its trust store. Trust is one way (§7.1), so B's trust store doesn't change.
+
+If an attacker were intercepting the connection, the fingerprints on each side would differ, so the codes would not match. A `TrustConfirm` without an earlier `TrustRequest`, or a second `TrustRequest` while one is pending, is a `PROTOCOL_ERROR`.
+
+Test vectors (fingerprints as hex):
+
+| `fp_a` | `fp_b` | Code |
+|---|---|---|
+| `00` × 32 | `ff` × 32 | `848154` |
+| `01` × 32 | `02` × 32 | `775757` |
+| ASCII `0123456789abcdef0123456789abcdef` | ASCII `fedcba9876543210fedcba9876543210` | `071608` |
 
 ---
 
@@ -269,7 +306,8 @@ Receivers MUST reject an offer (`INVALID_OFFER`) if any path:
 - contains a `..` or `.` component, an empty component, a `\` character, or a NUL or control character;
 - has a component longer than 255 UTF-8 bytes, or is longer than 4,096 bytes in total;
 - is not in Unicode NFC form;
-- is the same as another path in the offer, ignoring case.
+- is the same as another path in the offer, ignoring case;
+- is inside a path that another entry declares as a file (e.g. a file `a` and an entry `a/b`), ignoring case.
 
 ### 8.2 Platform-specific name fixes
 
