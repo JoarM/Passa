@@ -1,0 +1,41 @@
+# Line endings: store text files with LF in the repository and check them out
+# with LF on every OS, so Windows, macOS and Linux all see the same bytes.
+# This overrides each developer's core.autocrlf setting.
+* text=auto eol=lf
+
+# Windows-only files that need CRLF to work reliably.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.sln text eol=crlf
+
+# Binary files: never convert line endings or show text diffs.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.icns binary
+*.webp binary
+*.pdf binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.mp4 binary
+*.zip binary
+*.jar binary
+*.dll binary
+*.so binary
+*.dylib binary
+*.a binary
+*.lib binary
+*.exe binary
+*.keystore binary
+*.jks binary
+
+# Xcode project files merge badly as text; let Git keep both sides on conflict.
+*.pbxproj text merge=union
+
+# Collapse the lock file in GitHub diffs.
+Cargo.lock linguist-generated=true
