@@ -1,0 +1,13 @@
+[package]
+name = "ferry-core"
+description = "Engine that ties discovery, transport, storage and trust together"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

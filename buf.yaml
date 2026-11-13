@@ -1,0 +1,11 @@
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+breaking:
+  # Wire compatibility is what matters between devices (protocol.md §10).
+  # FILE also catches renames that would break generated code.
+  use:
+    - FILE

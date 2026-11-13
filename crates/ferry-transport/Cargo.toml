@@ -1,0 +1,13 @@
+[package]
+name = "ferry-transport"
+description = "QUIC/TLS transport that runs protocol sessions over the network"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

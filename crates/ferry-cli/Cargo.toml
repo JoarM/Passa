@@ -1,0 +1,18 @@
+[package]
+name = "ferry-cli"
+description = "Command-line node for development and cross-machine testing (not shipped)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "ferry-cli"
+path = "src/main.rs"
+
+[dependencies]
+ferry-core.workspace = true
+
+[lints]
+workspace = true

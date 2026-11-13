@@ -1,0 +1,39 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+# Internal crates. Add an entry when a crate is first used by another one.
+# The planned dependency graph is in architecture.md §2.
+ferry-proto = { path = "crates/ferry-proto" }
+ferry-core = { path = "crates/ferry-core" }
+
+# Protobuf
+prost = "0.14.6"
+prost-build = "0.14.6"
+# Pure-Rust protobuf compiler, so building doesn't require protoc.
+protox = "0.10.0"
+
+# Bindings. Pinned EXACTLY to the version uniffi-bindgen-cs supports
+# (v0.12.0+v0.32.0 -> uniffi 0.32.0). See roadmap.md "Manage the UniFFI version"
+# before changing this.
+uniffi = "=0.32.0"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

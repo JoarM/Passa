@@ -1,0 +1,15 @@
+[package]
+name = "ferry-protocol"
+description = "Sans-IO protocol logic: framing, session state machines and validation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# This crate must stay sans-IO: no tokio, quinn or std::fs (architecture.md §3.2).
+[dependencies]
+ferry-proto.workspace = true
+
+[lints]
+workspace = true

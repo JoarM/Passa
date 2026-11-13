@@ -1,0 +1,206 @@
+// Ferry wire protocol, major version 1.
+//
+// This file is the source of truth for the message schema. The rules for
+// how and when each message is used are in protocol.md.
+//
+// Rules for changing this file (protocol.md §10):
+//   - Never reuse or renumber a field, or change a field's type.
+//   - Mark removed fields and enum values as `reserved`.
+//   - New features within major version 1 are additive and gated by
+//     Hello.capabilities.
+//   - Breaking changes require a new package (ferry.v2) and ALPN "ferry/2".
+
+syntax = "proto3";
+
+package ferry.v1;
+
+// =====================================================================
+// Discovery: UDP multicast/broadcast fallback (protocol.md §3.2)
+// =====================================================================
+
+// Sent as a UDP datagram, prefixed with the 4-byte magic "FRY1".
+// Datagrams larger than 1,200 bytes are ignored.
+// Announcements are unauthenticated hints. Identity is checked during the
+// TLS handshake.
+message Announce {
+  // Major protocol version. Always 1 for this schema.
+  uint32 major_version = 1;
+  // 32-byte SHA-256 fingerprint of the device's SubjectPublicKeyInfo.
+  bytes device_id = 2;
+  // User-visible device name, UTF-8, at most 63 bytes.
+  string device_name = 3;
+  DeviceType device_type = 4;
+  // UDP port the QUIC endpoint listens on.
+  uint32 port = 5;
+  // True on startup or when the network changes; peers reply with a unicast
+  // Announce that has reply_requested = false.
+  bool reply_requested = 6;
+}
+
+enum DeviceType {
+  DEVICE_TYPE_UNSPECIFIED = 0;
+  DEVICE_TYPE_DESKTOP = 1;
+  DEVICE_TYPE_LAPTOP = 2;
+  DEVICE_TYPE_PHONE = 3;
+  DEVICE_TYPE_TABLET = 4;
+}
+
+// =====================================================================
+// Control stream (protocol.md §5.1)
+// =====================================================================
+
+// Each control message is a 4-byte big-endian length followed by an
+// encoded Envelope. Maximum encoded size: 16 MiB.
+message Envelope {
+  oneof message {
+    Hello hello = 1;
+    Offer offer = 2;
+    OfferResponse offer_response = 3;
+    FileDone file_done = 4;
+    FileResult file_result = 5;
+    TransferResult transfer_result = 6;
+    Cancel cancel = 7;
+    TrustRequest trust_request = 8;
+    TrustConfirm trust_confirm = 9;
+  }
+}
+
+// The first message each side sends; the sender sends first (§6.1).
+message Hello {
+  // Minor protocol version; 0 for v1.0. Both sides use the lower of the two.
+  uint32 protocol_version = 1;
+  string device_name = 2;
+  DeviceType device_type = 3;
+  // Operating system identifier: "windows", "macos", "android", "ios", "linux".
+  string os = 4;
+  string app_version = 5;
+  // Optional features. A feature is used only if both sides list it.
+  // v1.0 defines none.
+  repeated string capabilities = 6;
+}
+
+// Exactly one per connection, sent by the sender after Hello (§6.2).
+message Offer {
+  // 16 random bytes identifying this transfer.
+  bytes transfer_id = 1;
+  repeated Entry entries = 2;
+  // Must equal the sum of entries[].size.
+  uint64 total_size = 3;
+  // Must equal the number of entries.
+  uint32 total_count = 4;
+}
+
+message Entry {
+  // Unique within the transfer. File streams are opened in entry_id order.
+  uint32 entry_id = 1;
+  // Relative path, '/'-separated, NFC-normalized. See §8.1 for the rules.
+  string path = 2;
+  EntryKind kind = 3;
+  // Size in bytes; 0 for directories.
+  uint64 size = 4;
+  // Last-modified time, preserved by the receiver if possible.
+  optional int64 modified_unix_ms = 5;
+}
+
+enum EntryKind {
+  ENTRY_KIND_UNSPECIFIED = 0;
+  ENTRY_KIND_FILE = 1;
+  ENTRY_KIND_DIRECTORY = 2;
+}
+
+// The receiver's answer to an Offer (§6.3).
+message OfferResponse {
+  bytes transfer_id = 1;
+  OfferStatus status = 2;
+  // Set when status is not OFFER_STATUS_ACCEPTED.
+  DeclineReason reason = 3;
+  // Reserved for accepting only some entries (planned, §12).
+  reserved 4;
+  reserved "accepted_entry_ids";
+}
+
+enum OfferStatus {
+  OFFER_STATUS_UNSPECIFIED = 0;
+  OFFER_STATUS_ACCEPTED = 1;
+  OFFER_STATUS_DECLINED = 2;
+  OFFER_STATUS_BUSY = 3;
+  OFFER_STATUS_INSUFFICIENT_SPACE = 4;
+  OFFER_STATUS_INVALID_OFFER = 5;
+}
+
+enum DeclineReason {
+  DECLINE_REASON_UNSPECIFIED = 0;
+  DECLINE_REASON_USER = 1;
+  DECLINE_REASON_TIMEOUT = 2;
+  DECLINE_REASON_BLOCKED = 3;
+  DECLINE_REASON_RATE_LIMITED = 4;
+}
+
+// Sent by the sender on the control stream once a file stream has
+// finished, or has been reset (§6.4).
+message FileDone {
+  uint32 entry_id = 1;
+  // 32-byte BLAKE3 hash of the file's contents. Empty if error is set.
+  bytes blake3 = 2;
+  FileError error = 3;
+}
+
+// The receiver's result for one entry (§6.4).
+message FileResult {
+  uint32 entry_id = 1;
+  // FILE_ERROR_UNSPECIFIED means success (no error).
+  FileError error = 2;
+}
+
+enum FileError {
+  // No error: the entry succeeded.
+  FILE_ERROR_UNSPECIFIED = 0;
+  FILE_ERROR_HASH_MISMATCH = 1;
+  FILE_ERROR_SIZE_MISMATCH = 2;
+  FILE_ERROR_WRITE_FAILED = 3;
+  FILE_ERROR_SOURCE_CHANGED = 4;
+  FILE_ERROR_READ_FAILED = 5;
+}
+
+// Sent by the receiver once every entry has a FileResult (§6.5).
+message TransferResult {
+  bytes transfer_id = 1;
+  uint32 succeeded = 2;
+  uint32 failed = 3;
+}
+
+// Either side may cancel at any time, then close with CANCELLED (§6.6).
+message Cancel {
+  bytes transfer_id = 1;
+  CancelReason reason = 2;
+}
+
+enum CancelReason {
+  CANCEL_REASON_UNSPECIFIED = 0;
+  CANCEL_REASON_USER = 1;
+  CANCEL_REASON_APP_CLOSING = 2;
+  CANCEL_REASON_ERROR = 3;
+}
+
+// Starts verification-code comparison before marking a device as trusted
+// (§7.3). Either side may send it.
+message TrustRequest {}
+
+// The user on this side compared the codes.
+message TrustConfirm {
+  // True if the user confirmed the codes match.
+  bool matched = 1;
+}
+
+// =====================================================================
+// File streams (protocol.md §5.2)
+// =====================================================================
+
+// The first thing on each unidirectional file stream: a 4-byte big-endian
+// length, this encoded header, then the raw file bytes until the stream ends.
+message FileHeader {
+  bytes transfer_id = 1;
+  uint32 entry_id = 2;
+  // Byte offset the data starts at. Always 0 in v1.0; reserved for resuming.
+  uint64 offset = 3;
+}

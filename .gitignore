@@ -1,0 +1,13 @@
+# Rust
+/target/
+
+# Generated bindings are built by each platform, never committed
+# (architecture.md §7).
+/platforms/**/generated/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
