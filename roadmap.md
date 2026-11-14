@@ -56,17 +56,19 @@ All protocol rules that can be checked without a network (architecture.md §3.2)
 - [x] File streams with BLAKE3 hashing and at most 4 files sent at once (§6.4). The sender reports `SOURCE_CHANGED` if a file's size or modification time changes while it's read.
 - [x] Trying all of a device's addresses in parallel ("happy eyeballs"), the 5 s handshake timeout and the "UDP may be blocked" error (§4.2).
 - [x] Integration tests that run two endpoints over loopback: files and folders, more files than streams, decline, cancelling from either side, a missing or changed source, a write failure, verification codes, identity mismatch, an unreachable address, happy eyeballs and dual-stack listening.
-- [ ] Confirm the loopback tests pass on GitHub on all three OSes.
+- [x] Confirm the loopback tests pass on GitHub on all three OSes. Passed on commit `df295f2`.
 
 **Done when:** two endpoints in one process can transfer files with verified hashes, and cancelling works from either side.
 
 ### Milestone 4: Discovery (`ferry-discovery`)
 
-- [ ] mDNS advertising and browsing of `_ferry._udp` (§3.1).
-- [ ] UDP multicast/broadcast fallback (§3.2).
-- [ ] External source for peers reported by the platform (for iOS).
-- [ ] Peer table that merges sources by device ID and expires stale devices.
-- [ ] Creating and parsing the `ferry://` pairing URI used in QR codes, and manual address entry (§3.3).
+- [x] mDNS advertising and browsing of `_ferry._udp` (§3.1), using `mdns-sd`. Instance names include the short fingerprint so equal device names don't clash.
+- [x] UDP multicast/broadcast fallback (§3.2). Replies to `reply_requested` are rate-limited per device instead of only going to new devices, so a device that restarts is found again at once (protocol.md updated).
+- [x] External source for peers reported by the platform (for iOS).
+- [x] Peer table that merges sources by device ID and expires stale devices.
+- [x] Creating and parsing the `ferry://` pairing URI used in QR codes, and manual address entry (§3.3), including host names resolved by the system.
+- [x] Tests: unit tests for the sans-IO parts, UDP discovery between two instances over loopback, and real mDNS and multicast tests. The real-network tests pass on Windows; CI runs them for information only, because CI machines may not support multicast.
+- [ ] Confirm the tests pass on GitHub, and check what the informational multicast step reports on each OS.
 
 **Done when:** devices on the same network find each other through mDNS, and through the UDP fallback when mDNS is blocked.
 

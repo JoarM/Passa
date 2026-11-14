@@ -82,7 +82,8 @@ A device listens for incoming connections and advertises itself whenever the app
 ### 3.1 mDNS / DNS-SD (primary, all platforms)
 
 - Service type: `_ferry._udp.local.`
-- Instance name: the device's user-visible name, made unique as DNS-SD requires.
+- Instance name: the device's user-visible name followed by its short fingerprint, e.g. `Joar's MacBook (MFRG)`, so two devices with the same name don't clash. At most 63 bytes; the name is shortened to fit.
+- Host name: `ferry-<first 16 characters of the device ID>.local.`, so it never clashes with the computer's own host name.
 - SRV record: the device's hostname and its QUIC port.
 - TXT record keys:
 
@@ -104,7 +105,8 @@ On networks where mDNS doesn't work, devices also use a small UDP announcement p
 - Payload: a single `Announce` protobuf message (Appendix A), prefixed with the 4-byte magic number `FRY1`.
 - When to send:
   - On startup and whenever the network changes, send `Announce` with `reply_requested = true`.
-  - When an `Announce` with `reply_requested = true` arrives from a new device, reply with a unicast `Announce` (`reply_requested = false`).
+  - When an `Announce` with `reply_requested = true` arrives, reply with a unicast `Announce` (`reply_requested = false`) to the address it came from. Reply at most once per second to each device. (Replying only to new devices would miss a known device that restarted.)
+  - Send announcements from a socket with its own random port, not from the shared port 47471, so unicast replies reach this app and not another process sharing that port.
   - While the app is in the foreground, send a periodic announcement every **30 s**.
 - Ignore announcements with your own device ID, with the wrong magic number, or larger than **1,200 bytes**.
 - Discovered devices expire after **90 s** without a new announcement.
@@ -117,10 +119,10 @@ On networks where mDNS doesn't work, devices also use a small UDP announcement p
 - **QR code:** the receiver can show a QR code containing:
 
   ```
-  ferry://connect?v=1&h=192.168.1.20&h=fe80::1%25en0&p=47470&id=<device-id>
+  ferry://connect?v=1&h=192.168.1.20&h=fe80::1%253&p=47470&id=<device-id>
   ```
 
-  `h` MAY be repeated, once for each address. When a device connects using a QR code, it MUST check the receiver's fingerprint against `id`. Because the QR code was scanned in person, the sender MAY offer to mark the receiver as trusted right away, without the verification code in §7.3.
+  `h` MAY be repeated, once for each address. An IPv6 scope (after `%25`) SHOULD be the interface number, since interface names differ between devices; receivers also accept a name that exists locally. A receiver that can't use an `h` value skips it. Unknown parameters are ignored. When a device connects using a QR code, it MUST check the receiver's fingerprint against `id`. Because the QR code was scanned in person, the sender MAY offer to mark the receiver as trusted right away, without the verification code in §7.3.
 
 ---
 

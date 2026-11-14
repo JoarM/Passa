@@ -104,6 +104,16 @@ Only this crate depends on QUIC. A TCP + TLS fallback (roadmap) would be a secon
 - A **peer table** merges all sources by device ID, keeps every known address for each device, and removes devices after their expiry time.
 - `network_changed()` restarts the sources and triggers a new announcement.
 
+How it fits together:
+
+- **`Discovery`:** one tokio task owns the peer table. Sources report sightings to it over a channel, and it sends `PeerChange::{Found, Updated, Lost}` to the engine. `Updated` is only sent when something visible changes, so periodic announcements cause no events.
+- **Sources:**
+  - mDNS uses `mdns-sd`, which runs its own thread.
+  - The UDP source listens on the shared port 47471 (with address reuse) and sends from a second socket with a random port, so replies come back only to it.
+  - On iOS both are off and the platform calls `report_peer` / `remove_peer`.
+- **Advertising:** `set_advertising(false)` (receiving turned off) stops advertising but keeps finding other devices.
+- **Sans-IO parts** that are unit-tested on their own: the peer table, `Announce` encoding, and parsing the `ferry://` link and typed addresses.
+
 ### 3.7 `ferry-core`
 
 The engine that ties everything together. It has a plain Rust API and is used both by `ferry-ffi` and by tests.
