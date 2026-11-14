@@ -375,7 +375,7 @@ On iOS the core is created with `discovery: External`. The Rust mDNS and UDP sou
 | **Network changes** | `NetworkInformation.NetworkStatusChanged` | `NWPathMonitor` | `NWPathMonitor` | `ConnectivityManager.NetworkCallback` |
 | **Running in the background** | Runs in the tray | Menu bar item | Receives only in the foreground. Sending from the share extension. | Foreground service while a transfer is running |
 | **Permissions and setup** | Firewall rule added by the installer | Local Network permission | Local Network permission, Bonjour service listed in `Info.plist` | `NEARBY_WIFI_DEVICES` / location permission, depending on API level; notifications |
-| **Sending from other apps** | Explorer "Send to" item | Share menu extension | Share extension | Share target (`ACTION_SEND`) |
+| **Sending from other apps** | "Send with Passa" in Explorer's right-click menu (Windows 11 main menu, via the MSIX package's identity) and the classic "Send to" submenu | Share menu extension that hands the files to the app | Share extension with its own core | Share target (`ACTION_SEND`) with direct-share shortcuts to recent devices |
 
 ### iOS share extension
 
@@ -385,6 +385,10 @@ The share extension runs in its own process with tight memory limits. It creates
 - the trust store and settings, by using the App Group container as the data folder.
 
 The main app and the extension may both be running at the same time. Both only read the trust store, except when the main app changes it, and writes are atomic, so the core re-reads the file when it changes.
+
+### macOS share extension
+
+Unlike iOS, the macOS Share menu extension doesn't run a core. It shows the device list (read from the main app through the App Group) and, when the user picks a device, hands the files and the device ID to the Passa app, launching it if it isn't running. The app sends them like any other transfer, so the sheet closes at once and progress continues in the menu bar. A Mac has no tight memory limit for the main app, and multi-GB transfers shouldn't depend on a sheet staying open. How the extension reaches the app (a URL scheme, XPC, or a shared queue in the App Group container) and how sandboxed file access is passed along (security-scoped bookmarks) are decided in Milestone 8.
 
 ## 7. Repository layout
 

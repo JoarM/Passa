@@ -168,7 +168,9 @@ Plus the platform work from architecture.md §6:
 - [ ] `SecretStore` using DPAPI.
 - [ ] Network change detection.
 - [ ] Tray icon for receiving in the background.
-- [ ] Explorer "Send to" item.
+- [ ] "Send with Passa" in Explorer's right-click menu: the Windows 11 main menu (an `IExplorerCommand` handler, which the MSIX package's identity allows) and the classic "Send to" submenu. Both open a compact device picker (design canvas: "Windows: Send with Passa from Explorer").
+- [ ] First run asks for a device name only when the PC's name looks generated (e.g. `DESKTOP-4F7K2Q`), pre-filled with a suggestion from the Windows account (branddesign.md §12).
+- [ ] Detect a network set to Public, where Windows blocks incoming connections despite the firewall rule for private networks, and show the firewall help (design canvas: "Windows: firewall help, Public network").
 - [ ] Installer (MSIX) that adds the firewall rule.
 
 #### Milestone 8: macOS (SwiftUI)
@@ -179,7 +181,7 @@ Plus the platform work from architecture.md §6:
 - [ ] Receive folder saved as a security-scoped bookmark (sandbox).
 - [ ] Local Network permission flow.
 - [ ] Menu bar item.
-- [ ] Share menu extension.
+- [ ] Share menu extension that picks a device and hands the files to the Passa app (launching it if needed), which sends them and shows progress in the menu bar (architecture.md §6, "macOS share extension"). Choose how the extension reaches the app, e.g. an App Group plus a URL scheme or XPC, and how it keeps access to the shared files in the sandbox.
 
 #### Milestone 9: Android (Kotlin / Compose)
 
@@ -235,6 +237,7 @@ Plus the platform work from architecture.md §6:
 - [ ] **Network test matrix:** home routers, mesh Wi-Fi, guest networks, networks that block multicast, IPv6-only, and VPNs turned on.
 - [ ] **Reliability:** interrupted transfers (Wi-Fi drop, sleep, app closed) fail cleanly and leave no partial files.
 - [ ] **Security review** of the TLS verifier, trust flow, path validation and rate limits, plus a long fuzzing run.
+- [ ] **Make blocking invisible to the sender** (decided 2026-11-14). Today the engine declines offers from a blocked device with `DECLINE_REASON_BLOCKED` (`crates/passa-core/src/engine.rs`), so the sender's core learns it's blocked, and an instant reply would give it away too. Instead, answer with `DECLINE_REASON_USER` after a short random delay (a few seconds, like a person declining), and keep `Blocked` only in the receiver's own records. Update protocol.md §7 (the trust table) and §11 to match, and test that a blocked sender's outcome looks the same as an ordinary decline.
 - [ ] **Usability test:** new users send their first file without instructions in under 10 seconds (mission.md).
 
 **Done when:** every success criterion in mission.md is met on all four platforms.

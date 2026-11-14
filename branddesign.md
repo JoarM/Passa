@@ -69,6 +69,17 @@ Don't design a custom component library. Passa is a utility people open for a fe
 
 Warmth comes mainly from **color** (Ember), **soft shapes** (generous corner radii where the platform allows), **gentle motion** (the toss) and **plain, kind wording**. It doesn't come from illustrations everywhere, emoji or playful copy in serious moments (errors, security).
 
+**Shapes (decided).** All four apps should feel equally soft. Apple's and Material's default corners already are, so macOS, iOS and Android use them as they are. Fluent's defaults (4 px controls, 8 px cards) look square next to them, so the Windows app goes one step rounder, still with native WinUI controls:
+
+| Windows element | Radius |
+|---|---|
+| Buttons, text fields, combo boxes, navigation items | 8 px |
+| Small panels and settings rows | 10 px |
+| Cards, dialogs, flyouts, the tray popup, notifications drawn by Passa | 12 px |
+| Device tiles (a signature view) | 16 px, the same as on iOS and Android |
+
+Toggle switches, progress bars and system-drawn surfaces (window corners, system notifications) keep the system's shape.
+
 ## 5. Logo
 
 **Existing concept (from the product owner), to refine, not replace:**
@@ -98,7 +109,7 @@ Each platform has its own icon rules, so the concept needs a version for each:
 | **macOS** | App icon in the system's rounded-square shape (Icon Composer, same layers as iOS). A **menu bar glyph**: a monochrome template image of the mark (black + transparency, about 16 pt tall), which macOS tints for light and dark menu bars. |
 | **Android** | An **adaptive icon** (Ember background layer + Ink foreground layer, 108 dp canvas, mark inside the 66 dp safe zone), a **themed (monochrome) icon** layer for Android 13+, a monochrome **notification icon** (24 dp, white on transparent, shown during transfers), and the 512 × 512 Play Store icon. |
 | **Windows** | App icon for MSIX: the Square44x44 sizes (including the unplated 16, 24, 32, 48 and 256 px versions for the taskbar and Start), the Square150x150 and Wide310x150 tiles, and the store logo. **Decided: keep the Ember rounded square** on Windows too, even though Windows 11 icons usually have no plate, so Passa is recognized at a glance on every platform. A **tray icon** in 16 × 16 px (plus 20, 24 and 32 for display scaling), in light and dark versions so it reads on both taskbar colors. |
-| **Explorer "Send to" and share sheets** | These use the app icon; check it still reads at 16 px. |
+| **Explorer's right-click menu and share sheets** | These use the app icon; check it still reads at 16 px. |
 
 **Tray and menu bar states (decided).** The Windows tray icon and the macOS menu bar glyph each come in three states, so users can tell at a glance whether others can send to them:
 
@@ -270,13 +281,13 @@ Passa talks like a helpful friend who knows networking but never shows off. Engl
 6. **Pairing:** this device's QR code, scanning a QR code (mobile), and entering an address manually.
 7. **Trusted and blocked devices:** list, untrust, block / unblock, with the full fingerprint in details.
 8. **Settings:** device name, receive folder (desktop), receiving on or off, about.
-9. **Onboarding / first run:** one or two screens at most. The core message: open Passa on your other device too. Plus the permission screens each platform needs (Local Network on Apple platforms, nearby devices and notifications on Android).
+9. **Onboarding / first run:** one or two screens at most. The core message: open Passa on your other device too. Plus the permission screens each platform needs (Local Network on Apple platforms, nearby devices and notifications on Android). **Decided:** first run never asks for a device name. Passa uses the device's own name (e.g. "Anna's iPhone"), shows it on the welcome screen with a way to change it, and it can be changed in Settings later. **Windows exception:** when the PC's name looks generated (e.g. "DESKTOP-4F7K2Q"), the welcome screen asks "What should others see this PC as?" instead, pre-filled with a suggestion such as "Anna's PC" from the Windows account. A name that looks chosen by a person is used without asking, as on the other platforms.
 10. **Errors:** the cases in §11, inline where possible, not as modal dialogs.
 
 ### Platform-specific surfaces
 
-- **Windows:** tray icon and its popup (recent transfers, receiving on/off), the Explorer "Send to" item.
-- **macOS:** menu bar item and its popover, the Share menu extension.
+- **Windows:** tray icon and its popup (recent transfers, receiving on/off), and "Send with Passa" in Explorer's right-click menu (the Windows 11 main menu and the classic "Send to" submenu), which opens a compact device picker.
+- **macOS:** menu bar item and its popover, the Share menu extension. The extension only picks a device; it hands the files to the Passa app, so the sheet closes at once and progress continues in the menu bar.
 - **Android:** the foreground-service notification during transfers (with progress and cancel), the share target.
 - **iOS:** the share extension (a compact device picker plus progress). The iOS app only receives while it's open; the empty state should say so kindly.
 
@@ -315,6 +326,10 @@ Decided with the product owner (2026-11-14):
 | A brand typeface for the wordmark and marketing? | Yes: the designer picks a rounded or humanist sans with an open or free license | §8 |
 | Should the tray and menu bar icons show whether receiving is on? | Yes: on, off (dimmed or outlined) and transfer in progress | §6 |
 | Store screenshots, store listings and website: now or later? | Later, at release (Milestone 12); only the brand summary now | §12 |
+| First run: ask for a device name, or use the device's own? | Use the device's own name; changeable on the welcome screen and in Settings | §12 |
+| Windows PCs with generated names like "DESKTOP-4F7K2Q"? | Only then, the first run asks for a name, pre-filled with a suggestion ("Anna's PC") | §12 |
+| Explorer: the classic "Send to" submenu, or Windows 11's main right-click menu? | Both: "Send with Passa" in the main menu, plus the classic "Send to" submenu | §12 |
+| macOS Share menu extension: send by itself, or through the app? | Hand the files to the Passa app, which sends them and shows progress in the menu bar | §12 |
 
 Still open:
 
