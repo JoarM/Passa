@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The MSIX package (roadmap.md, Milestone 7 part 3). Used only when building
+  the package (scripts/package-windows.ps1); everyday builds run unpackaged.
+
+  The identity uses the placeholder prefix "app.passa" (roadmap.md, Milestone 6,
+  "Decisions to confirm later"). The publisher must match the signing
+  certificate's subject: "CN=Passa Development" is the self-signed development
+  certificate until a real one is bought for the release (Milestone 12).
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  IgnorableNamespaces="uap rescap com desktop desktop2 desktop4 desktop5">
+
+  <Identity Name="app.passa.windows" Publisher="CN=Passa Development" Version="0.1.0.0" />
+
+  <Properties>
+    <DisplayName>Passa</DisplayName>
+    <PublisherDisplayName>Passa</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <!-- Windows 10 version 2004 and later (decided 2026-11-14). -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="Passa" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$">
+      <uap:VisualElements
+        DisplayName="Passa"
+        Description="Send files to your other devices on the same network."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+
+      <Extensions>
+        <!-- "Send with Passa" in Explorer's right-click menu, served by Passa itself (ExplorerCommand.cs). -->
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="Passa.exe" Arguments="-Embedding" DisplayName="Send with Passa">
+              <com:Class Id="7D56817C-7954-447C-8A9E-DB5FDC60FD53" DisplayName="Send with Passa" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop5:ItemType Type="*">
+              <desktop5:Verb Id="SendWithPassa" Clsid="7D56817C-7954-447C-8A9E-DB5FDC60FD53" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory">
+              <desktop5:Verb Id="SendWithPassa" Clsid="7D56817C-7954-447C-8A9E-DB5FDC60FD53" />
+            </desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+
+        <!-- Clicking a notification (Windows App SDK app notifications). -->
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="87FB8708-2197-49D7-B1D3-B58BF159441A" />
+        </desktop:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="Passa.exe" Arguments="----AppNotificationActivated:" DisplayName="Passa notifications">
+              <com:Class Id="87FB8708-2197-49D7-B1D3-B58BF159441A" DisplayName="Passa notifications" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Extensions>
+    <!--
+      Lets other devices reach Passa: UDP (QUIC on 47470 or a fallback port,
+      announcements on 47471, mDNS on 5353) on private and domain networks.
+      Public networks stay closed, as Windows intends; the app explains how to
+      change a network to Private.
+    -->
+    <desktop2:Extension Category="windows.firewallRules">
+      <desktop2:FirewallRules Executable="Passa.exe">
+        <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="domainAndPrivate" />
+      </desktop2:FirewallRules>
+    </desktop2:Extension>
+  </Extensions>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <Capability Name="privateNetworkClientServer" />
+  </Capabilities>
+</Package>

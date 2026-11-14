@@ -185,12 +185,20 @@ Minimum Windows 10 version 2004 (build 19041), decided 2026-11-14; Windows 10 ge
 - [x] First run: the welcome screen from the design, which asks for a device name only when the PC's name looks generated, pre-filled with "*first name*'s PC" from the Windows account.
 - [x] Device type from Windows' power platform role (desktop, laptop or tablet), and the window icon.
 - [x] Placeholder icons (app, tray states) drawn from the mark by `scripts/make-windows-icons.ps1`, to be replaced by the designer's.
-- [ ] Confirm part 2 passes on GitHub.
+- [x] Confirm part 2 passes on GitHub. Passed on commit `bcd1322`.
 
 **Part 3: Explorer and installer**
 
-- [ ] "Send with Passa" in Explorer's right-click menu: the Windows 11 main menu (an `IExplorerCommand` handler, which the MSIX package's identity allows) and the classic "Send to" submenu. Both open a compact device picker (design canvas: "Windows: Send with Passa from Explorer").
-- [ ] Installer (MSIX) that adds the firewall rule, with the app icons from the design, signed in CI.
+- [x] MSIX package (`Package.appxmanifest`): identity `app.passa.windows` (placeholder prefix), Windows 10 2004 and later, .NET and the Windows App SDK bundled (about 100 MB; trimming can come later), package images drawn by `scripts/make-windows-icons.ps1`.
+- [x] Firewall rule in the package: inbound UDP for Passa.exe on private and domain networks. Public networks stay closed; the app explains how to change a network to Private.
+- [x] "Send with Passa" in Explorer's right-click menu: an `IExplorerCommand` COM class served out of process by Passa itself (`ExplorerCommand.cs`; Explorer never loads .NET). It appears in Windows 11's main menu and in Windows 10's menu. If Passa isn't running, Explorer starts it hidden in the tray. Choosing it opens a compact device picker.
+- [x] Notification activation registered in the package (Windows App SDK app notifications).
+- [x] `scripts/package-windows.ps1` builds the release library and the package, then signs it with `signtool`; `scripts/new-dev-certificate.ps1` makes the self-signed development certificate (CN=Passa Development). CI builds and signs a package on every push, with a throwaway certificate, and keeps it as an artifact with the `.cer` to trust.
+- [ ] Install the package on a PC and check: it installs, the firewall rule appears, "Send with Passa" shows in Explorer (Windows 11 and 10) and opens the picker, notifications open the app. **Checked on Windows 11 (2026-11-15):** installs, the firewall rules appear (Domain and Private), "Send with Passa" works. Still to check: Windows 10, and clicking a notification in the packaged app.
+- [x] Settings fixes found while testing: the main panel is rounded on both top corners like the Send page, and the Receiving switch sits on the card's trailing edge (its On/Off text is a separate label, since the switch's own text area kept it off the edge).
+- [x] Classic "Send to" submenu: a packaged app's writes to AppData are redirected, so a shortcut in the `SendTo` folder would be invisible to Explorer. **Dropped (decided 2026-11-15):** "Send with Passa" already covers Windows 10 and 11.
+- [x] Firewall profile: **domain and private networks (decided 2026-11-15)**, since office PCs are usually on domain networks. Public networks stay closed.
+- [ ] Confirm part 3 passes on GitHub.
 
 #### Milestone 8: macOS (SwiftUI)
 
@@ -264,6 +272,7 @@ Minimum Windows 10 version 2004 (build 19041), decided 2026-11-14; Windows 10 ge
 ### Milestone 12: Release
 
 - [ ] Code signing and notarization: Windows certificate, Apple Developer ID, Android signing key.
+  - Windows: buy a code-signing certificate and replace the self-signed "CN=Passa Development" one. The Publisher in `platforms/windows/Passa.App/Package.appxmanifest` must match its subject, and CI signs with it from a secret instead of `scripts/new-dev-certificate.ps1`. (A Microsoft Store release is signed by the Store instead.)
 - [ ] Store listings: Microsoft Store, Mac App Store (or notarized direct download), Google Play, App Store.
 - [ ] Privacy policy (no data leaves the local network) and the App Store privacy labels.
 - [ ] Website or project page with downloads.

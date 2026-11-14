@@ -270,6 +270,65 @@ public sealed class Dialogs
         await Show(dialog);
     });
 
+    /// <summary>
+    /// The compact device picker for files chosen outside Passa ("Send with
+    /// Passa" in Explorer): one click on a device sends.
+    /// </summary>
+    public void ShowSendPicker(IReadOnlyList<string> paths) => Enqueue(async () =>
+    {
+        var what = paths.Count == 1 ? Path.GetFileName(paths[0].TrimEnd('\\')) : $"{paths.Count} items";
+        var content = new StackPanel { Spacing = 4, MinWidth = 360 };
+        var dialog = Dialog($"Send {what}", content);
+        dialog.CloseButtonText = "Cancel";
+
+        if (model.Devices.Count == 0)
+        {
+            content.Children.Add(Text("No devices found yet. Open Passa on the other device too, on the same network.", secondary: true));
+        }
+        foreach (var device in model.Devices.ToList())
+        {
+            var row = new Grid { ColumnSpacing = 12 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
+            {
+                Width = 36,
+                Height = 36,
+                Fill = (Brush)Application.Current.Resources["DeviceTintBrush"],
+            });
+            row.Children.Add(new FontIcon
+            {
+                Glyph = Ui.DeviceGlyph(device.Type),
+                FontSize = 18,
+                Foreground = (Brush)Application.Current.Resources["DeviceIconBrush"],
+            });
+            var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            labels.Children.Add(Text(device.Name, strong: true));
+            labels.Children.Add(Text(device.Subtitle, secondary: true));
+            Grid.SetColumn(labels, 1);
+            row.Children.Add(labels);
+
+            var button = new Button
+            {
+                Content = row,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(10),
+                CornerRadius = new CornerRadius(10),
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Send to {device.Name}");
+            button.Click += (_, _) =>
+            {
+                model.Send(device, paths);
+                dialog.Hide();
+            };
+            content.Children.Add(button);
+        }
+        await Show(dialog);
+    });
+
     /// <summary>"Enter address".</summary>
     public void ShowConnectByAddress() => Enqueue(async () =>
     {

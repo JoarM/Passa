@@ -22,6 +22,8 @@ public sealed partial class SettingsPage : Page
 
     public bool HasTrusted => Model?.TrustedDevices.Count > 0;
 
+    public static string OnOff(bool on) => on ? "On" : "Off";
+
     public static string TrustGlyph(bool blocked) => blocked ? "" : "";
 
     public static string RemoveText(bool blocked) => blocked ? "Unblock" : "Remove trust";

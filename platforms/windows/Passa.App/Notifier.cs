@@ -27,7 +27,15 @@ public sealed class Notifier : IDisposable
         {
             var manager = AppNotificationManager.Default;
             manager.NotificationInvoked += (_, args) => App.Instance?.Post(() => Invoked(args.Arguments));
-            manager.Register("Passa", new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Passa.ico")));
+            if (IsPackaged())
+            {
+                // The package manifest names the app, its icon and the activator.
+                manager.Register();
+            }
+            else
+            {
+                manager.Register("Passa", new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Passa.ico")));
+            }
             registered = true;
             // Offers from an earlier run (e.g. after a crash) can't be answered any more.
             _ = manager.RemoveAllAsync();
@@ -132,6 +140,19 @@ public sealed class Notifier : IDisposable
         }
         catch (Exception)
         {
+        }
+    }
+
+    /// <summary>Whether Passa runs from its MSIX package (it has a package identity).</summary>
+    public static bool IsPackaged()
+    {
+        try
+        {
+            return global::Windows.ApplicationModel.Package.Current != null;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
         }
     }
 

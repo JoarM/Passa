@@ -76,7 +76,19 @@ public partial class App : Application
         // Joining Wi-Fi or changing address: rediscover, and recheck for a Public network.
         NetworkInformation.NetworkStatusChanged += _ => Post(() => model.NetworkChanged());
 
-        window.Activate();
+        // "Send with Passa" in Explorer (packaged only): pick a device for these files.
+        ExplorerCommand.Invoked += paths =>
+        {
+            ShowWindow(null);
+            window.Dialogs.ShowSendPicker(paths);
+        };
+        ExplorerCommand.Register();
+
+        // Started by Explorer: stay in the tray until something asks for the window.
+        if (!Program.StartHidden)
+        {
+            window.Activate();
+        }
     }
 
     /// <summary>Another launch of Passa (Start menu, a second double-click): show the window.</summary>
@@ -138,6 +150,7 @@ public partial class App : Application
     void Quit()
     {
         quitting = true;
+        ExplorerCommand.Unregister();
         notifier?.Dispose();
         tray?.Dispose();
         model?.Dispose();

@@ -8,15 +8,15 @@
     xmlns:w="using:Passa.Windows"
     Background="Transparent">
 
-    <Grid Padding="16,4,0,0" ColumnSpacing="0">
+    <Grid Padding="16,4,16,0" ColumnSpacing="16">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="300" />
         </Grid.ColumnDefinitions>
 
         <ScrollViewer Background="{ThemeResource LayerFillColorDefaultBrush}"
-                      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0"
-                      CornerRadius="12,0,0,0">
+                      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                      CornerRadius="12,12,0,0">
             <StackPanel Padding="24,20,40,32" Spacing="8" MaxWidth="900" HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="-8,0,0,8">
                     <Button Style="{StaticResource SubtleButtonStyle}" AutomationProperties.Name="Back to Send" Click="Back_Click">
@@ -54,7 +54,13 @@
                         <TextBlock Text="When off, Passa isn't visible on the network and nobody can send to you" TextWrapping="Wrap"
                                    Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
-                    <ToggleSwitch Grid.Column="1" OnContent="On" OffContent="Off" IsOn="{x:Bind Model.Receiving, Mode=TwoWay}" AutomationProperties.Name="Receiving" />
+                    <!-- The switch's own On/Off text sits in a fixed-width area to its right, which keeps it off the edge. -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind local:SettingsPage.OnOff(Model.Receiving), Mode=OneWay}" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <ToggleSwitch OnContent="" OffContent="" MinWidth="0" Width="40" IsOn="{x:Bind Model.Receiving, Mode=TwoWay}"
+                                      AutomationProperties.Name="Receiving" />
+                    </StackPanel>
                 </Grid>
                 <Grid Padding="16,14" ColumnSpacing="16" CornerRadius="10"
                       Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -124,7 +130,7 @@
             </StackPanel>
         </ScrollViewer>
 
-        <StackPanel Grid.Column="1" Padding="28,76,28,24" Spacing="14">
+        <StackPanel Grid.Column="1" Padding="12,76,12,24" Spacing="14">
             <TextBlock Text="About trust" Style="{StaticResource BodyStrongTextBlockStyle}" />
             <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                        Text="Trust goes one way. Trusting a device lets it send here without asking; it doesn't change what that device does with files from this PC." />

@@ -90,6 +90,46 @@ jobs:
       - name: Build the Windows app
         run: dotnet build platforms/windows/Passa.App -p:Platform=x64
 
+  windows-package:
+    name: Windows package (MSIX)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install uniffi-bindgen-cs
+        shell: pwsh
+        run: |
+          $version = '0.12.0+v0.32.0'
+          $installed = if (Get-Command uniffi-bindgen-cs -ErrorAction SilentlyContinue) { (uniffi-bindgen-cs --version) -join ' ' } else { '' }
+          if ($installed -notmatch [regex]::Escape($version)) {
+            cargo install uniffi-bindgen-cs --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag "v$version" --locked --force
+          }
+
+      # Signed with a throwaway self-signed certificate made for this run.
+      # Release builds will use a real certificate (roadmap.md, Milestone 12).
+      - name: Build and sign the package
+        shell: pwsh
+        run: ./scripts/package-windows.ps1 -OutDir "${{ runner.temp }}/package"
+
+      # To install: trust passa-dev.cer ("Trusted People", local machine), then open the .msix.
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: passa-windows-x64
+          path: |
+            ${{ runner.temp }}/package/**/*.msix
+            ${{ runner.temp }}/package/passa-dev.cer
+          retention-days: 14
+
   kotlin:
     name: Kotlin bindings (Android)
     runs-on: ubuntu-latest

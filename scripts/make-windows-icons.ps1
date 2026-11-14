@@ -158,7 +158,37 @@ function Save-Ico([string]$file, [System.Drawing.Bitmap[]]$images) {
     [System.IO.File]::WriteAllBytes($file, $ms.ToArray())
 }
 
+function Save-Png([System.Drawing.Bitmap]$img, [string]$name) {
+    $img.Save((Join-Path $out $name), [System.Drawing.Imaging.ImageFormat]::Png)
+}
+
+# A wide tile: the app icon centered on Ember.
+function Draw-Wide([int]$w, [int]$h) {
+    $bmp = New-Object System.Drawing.Bitmap $w, $h, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.Clear($Ember)
+    $icon = Draw-AppIcon ([int]($h * 0.6))
+    $g.DrawImage($icon, [int](($w - $icon.Width) / 2), [int](($h - $icon.Height) / 2))
+    $g.Dispose()
+    return $bmp
+}
+
 Save-Ico (Join-Path $out 'Passa.ico') (16, 20, 24, 32, 40, 48, 64, 256 | ForEach-Object { Draw-AppIcon $_ })
+
+# MSIX package images (Package.appxmanifest). The taskbar and Start use the
+# targetsize images; Passa keeps its Ember plate there too (branddesign.md §6).
+Save-Png (Draw-AppIcon 44) 'Square44x44Logo.scale-100.png'
+Save-Png (Draw-AppIcon 88) 'Square44x44Logo.scale-200.png'
+foreach ($size in 16, 24, 32, 48, 256) {
+    Save-Png (Draw-AppIcon $size) "Square44x44Logo.targetsize-$size.png"
+    Save-Png (Draw-AppIcon $size) "Square44x44Logo.targetsize-$($size)_altform-unplated.png"
+}
+Save-Png (Draw-AppIcon 150) 'Square150x150Logo.scale-100.png'
+Save-Png (Draw-AppIcon 300) 'Square150x150Logo.scale-200.png'
+Save-Png (Draw-Wide 310 150) 'Wide310x150Logo.scale-100.png'
+Save-Png (Draw-Wide 620 300) 'Wide310x150Logo.scale-200.png'
+Save-Png (Draw-AppIcon 50) 'StoreLogo.scale-100.png'
+Save-Png (Draw-AppIcon 100) 'StoreLogo.scale-200.png'
 foreach ($state in 'on', 'off', 'active') {
     foreach ($theme in 'light', 'dark') {
         Save-Ico (Join-Path $out "Tray-$state-$theme.ico") (16, 20, 24, 32 | ForEach-Object { Draw-TrayIcon $_ $state $theme })

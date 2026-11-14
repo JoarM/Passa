@@ -12,9 +12,13 @@ namespace Passa.App;
 /// </summary>
 public static partial class Program
 {
+    /// <summary>Started by Explorer for "Send with Passa": start in the tray, without the window.</summary>
+    public static bool StartHidden { get; private set; }
+
     [STAThread]
     static int Main(string[] args)
     {
+        StartHidden = args.Any(a => a.Equals("-Embedding", StringComparison.OrdinalIgnoreCase));
         WinRT.ComWrappersSupport.InitializeComWrappers();
         if (RedirectToRunningInstance())
         {

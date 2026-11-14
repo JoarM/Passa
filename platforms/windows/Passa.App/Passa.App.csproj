@@ -4,9 +4,9 @@
     The Passa app for Windows (WinUI 3). Build the native library and C#
     bindings first with scripts/build-windows.ps1.
 
-    For now it runs unpackaged and self-contained (no MSIX, no Windows App
-    SDK runtime to install), so `dotnet run` works. Milestone 7 part 3
-    adds the MSIX package.
+    Everyday builds run unpackaged and self-contained (no Windows App SDK
+    runtime to install), so `dotnet run` works. scripts/package-windows.ps1
+    builds the signed MSIX package.
   -->
 
   <PropertyGroup>
@@ -35,6 +35,25 @@
     <!-- Source-generated Win32 calls. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+
+  <!--
+    The MSIX package: scripts/package-windows.ps1 builds with
+    -p:PassaPackage=true and a signing certificate.
+  -->
+  <PropertyGroup Condition="'$(PassaPackage)' == 'true'">
+    <WindowsPackageType>MSIX</WindowsPackageType>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <AppxBundle>Never</AppxBundle>
+    <!-- Signed afterwards with signtool: the build can't use a password-protected .pfx. -->
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <GenerateTestArtifacts>false</GenerateTestArtifacts>
+    <AppxSymbolPackageEnabled>false</AppxSymbolPackageEnabled>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PassaPackage)' != 'true'">
+    <!-- Unpackaged builds don't use the package manifest. -->
+    <None Remove="Package.appxmanifest" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.4" />
