@@ -430,10 +430,11 @@ impl From<pc::FileFailure> for FileFailure {
 /// How a transfer ended.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum TransferOutcome {
-    /// Every file has a result; some may have failed.
+    /// Every file has a result; some may have failed. (Not `succeeded` and
+    /// `failed`: C# can't have a field named like a sibling variant.)
     Completed {
-        succeeded: u32,
-        failed: u32,
+        files_succeeded: u32,
+        files_failed: u32,
     },
     Declined {
         status: OfferStatus,
@@ -450,9 +451,10 @@ pub enum TransferOutcome {
 impl From<pc::TransferOutcome> for TransferOutcome {
     fn from(value: pc::TransferOutcome) -> Self {
         match value {
-            pc::TransferOutcome::Completed { succeeded, failed } => {
-                Self::Completed { succeeded, failed }
-            }
+            pc::TransferOutcome::Completed { succeeded, failed } => Self::Completed {
+                files_succeeded: succeeded,
+                files_failed: failed,
+            },
             pc::TransferOutcome::Declined { status, reason } => Self::Declined {
                 status: status.into(),
                 reason: reason.into(),
@@ -587,7 +589,9 @@ pub enum Event {
         transfer: String,
         /// The path from the offer.
         path: String,
-        error: Option<FileFailure>,
+        /// `None` if the file arrived intact. (Not `error`, which C# can't
+        /// have alongside the `Error` variant.)
+        failure: Option<FileFailure>,
     },
     TransferFinished {
         transfer: String,
@@ -680,7 +684,7 @@ impl From<pc::Event> for Event {
             } => Self::FileFinished {
                 transfer: transfer_id(&transfer),
                 path,
-                error: error.map(Into::into),
+                failure: error.map(Into::into),
             },
             E::TransferFinished {
                 transfer,

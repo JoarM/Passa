@@ -214,6 +214,8 @@ pub fn transfer_error_message(error: TransferError) -> String;
 pub fn core_version() -> String;
 ```
 
+Rules for the FFI types, from the C# generator's limits: a field of an enum variant must not have the same name as another variant of that enum (so `FileFinished` has `failure`, not `error`, next to `Event::Error`), and foreign traits keep their Rust names in C# (`EventListener`, not `IEventListener`), because `uniffi-bindgen-cs` ignores renames for them.
+
 Dropping the last reference to `PassaCore` stops the engine and waits up to a few seconds for it, including for the event thread to deliver what's queued. So the app must never drop it from a thread that the event listener waits for.
 
 ### 4.2 Send items
@@ -251,7 +253,7 @@ pub enum Event {
     OfferResolved { transfer: TransferId, accepted: bool, reason: Option<DeclineReason> },
 
     TransferProgress { transfer: TransferId, bytes_done: u64, bytes_total: u64, bytes_per_sec: u64 },
-    FileFinished { transfer: TransferId, path: String, error: Option<FileErrorKind> },
+    FileFinished { transfer: TransferId, path: String, failure: Option<FileFailure> },
     SendStarted { transfer: TransferId, device: DeviceId, file_count: u64, total_size: u64, skipped: Vec<String> },
     TransferFinished { transfer: TransferId, direction: Direction, outcome: TransferOutcome },
 
@@ -401,11 +403,11 @@ The main app and the extension may both be running at the same time. Both only r
 │  ├─ passa-ffi/
 │  └─ passa-cli/
 ├─ platforms/
-│  ├─ windows/                   # WinUI 3 solution + generated C# bindings
+│  ├─ windows/                   # WinUI 3 solution; Passa.Core (C# bindings) + its xUnit tests
 │  ├─ apple/                     # Xcode project: macOS app, iOS app, share extension
 │  │  └─ PassaCore/              # Swift package wrapping the XCFramework + bindings
 │  └─ android/                   # Gradle project; :core module holds bindings + .so files
-└─ scripts/                      # build-xcframework, build-android, generate-bindings
+└─ scripts/                      # build-windows.ps1 (C# bindings), build-xcframework, build-android
 ```
 
 Generated bindings are **not committed**. Each platform's build runs the generator, so they never get out of sync with the Rust code.

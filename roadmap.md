@@ -113,13 +113,16 @@ Then, in three parts:
 - [x] Open `FileHandle::Fd` (Android) as a Rust `File`: `FileHandle::open_read`/`open_write` in `passa-storage`, the workspace's only `unsafe` block, with the soundness argument next to it. `FileHandle` is no longer `Clone`, so a descriptor can't be opened (and closed) twice. Tested on Unix in CI.
 - [x] Open `SendItem::Handle` sources when each file's turn comes, not all at once when the offer is built. The driver opens each source on the blocking pool and calls `release_source` exactly once after each successful `open_source`, even if the transfer is aborted mid-file.
 - [x] Confirm which UniFFI features `uniffi-bindgen-cs` supports (from its changelog; it has no feature matrix): foreign traits, enums with data, error enums with fields and async are supported. Unconfirmed: error types as record or enum fields, and `Option<Arc<dyn Trait>>` arguments. The API avoids both (`Event::Error` carries an `ErrorKind` and a message; two constructors instead of an optional storage argument).
-- [ ] Confirm part 1 passes on GitHub.
+- [x] Confirm part 1 passes on GitHub. Passed on commit `ea01733`.
 
 **Part 2: C# (Windows)**
 
-- [ ] Build script: `passa_ffi.dll` plus C# bindings via `uniffi-bindgen-cs`, pinned to `v0.12.0+v0.32.0`. The generated code needs .NET 8 with `AllowUnsafeBlocks`.
-- [ ] xUnit tests that load the library and transfer a file against a `passa-cli` peer, with C# implementations of the platform interfaces.
-- [ ] Build and test the C# bindings in CI.
+- [x] Build script `scripts/build-windows.ps1`: builds `passa_ffi.dll` and `passa-cli`, checks that `uniffi-bindgen-cs` is exactly `v0.12.0+v0.32.0`, and generates the C# bindings into `platforms/windows/Passa.Core/generated/` (not committed). Settings in `crates/passa-ffi/uniffi.toml`: public API in the `Passa.Core` namespace. `Passa.Core.csproj` copies the native library next to whatever references it, and refuses to build until the script has run.
+- [x] Target .NET 10, the current LTS release. (.NET 8, the generator's documented minimum, went out of support on 2026-11-10.)
+- [x] xUnit tests (`platforms/windows/Passa.Core.Tests`) that load the library and transfer files with a `passa-cli` process as the other device, in both directions, plus C# implementations of `EventListener`, `SecretStore` and `StorageProvider`, and exceptions crossing the boundary both ways.
+- [x] Generator limit found: an enum variant's field can't share a name with another variant of the same enum. `FileFinished.error` became `failure`, and `Completed { succeeded, failed }` became `files_succeeded`/`files_failed` (architecture.md §4).
+- [x] Build and test the C# bindings in CI (Windows).
+- [ ] Confirm part 2 passes on GitHub.
 
 **Part 3: Swift and Kotlin**
 

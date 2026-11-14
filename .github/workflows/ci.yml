@@ -49,6 +49,40 @@ jobs:
         continue-on-error: true
         run: cargo test -p passa-discovery --test discovery --locked -- --ignored
 
+  csharp:
+    name: C# bindings (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+
+      # Also caches ~/.cargo/bin, so uniffi-bindgen-cs is built only once.
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      # Pinned to match the exact uniffi version in Cargo.toml
+      # (scripts/build-windows.ps1 checks it).
+      - name: Install uniffi-bindgen-cs
+        shell: pwsh
+        run: |
+          $version = '0.12.0+v0.32.0'
+          $installed = if (Get-Command uniffi-bindgen-cs -ErrorAction SilentlyContinue) { (uniffi-bindgen-cs --version) -join ' ' } else { '' }
+          if ($installed -notmatch [regex]::Escape($version)) {
+            cargo install uniffi-bindgen-cs --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag "v$version" --locked --force
+          }
+
+      - name: Build the library and generate bindings
+        shell: pwsh
+        run: ./scripts/build-windows.ps1
+
+      - name: Binding tests
+        run: dotnet test platforms/windows/Passa.Core.Tests
+
   proto:
     name: Protobuf (buf)
     runs-on: ubuntu-latest

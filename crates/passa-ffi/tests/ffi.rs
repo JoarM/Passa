@@ -248,8 +248,8 @@ fn transfer_through_platform_interfaces() {
         assert_eq!(
             outcome,
             TransferOutcome::Completed {
-                succeeded: 1,
-                failed: 0
+                files_succeeded: 1,
+                files_failed: 0
             }
         );
     }
@@ -332,8 +332,8 @@ fn receiving_through_a_storage_provider() {
     assert_eq!(
         outcome,
         TransferOutcome::Completed {
-            succeeded: 1,
-            failed: 0
+            files_succeeded: 1,
+            files_failed: 0
         }
     );
     // The receiver's TransferFinished comes after the file is committed.

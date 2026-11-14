@@ -1,0 +1,13 @@
+# Settings for the binding generators. Passed explicitly by the build
+# scripts in scripts/.
+
+[bindings.csharp]
+# The bindings are their own assembly (bindings/csharp/Passa.Core), so the
+# API must be public. The generator's default is `internal`.
+access_modifier = "public"
+namespace = "Passa.Core"
+# Top-level functions: PassaFfi.CoreVersion(), PassaFfi.TransferErrorMessage().
+global_methods_class_name = "PassaFfi"
+
+# Interfaces keep their Rust names (EventListener, not IEventListener):
+# uniffi-bindgen-cs ignores `rename` for foreign traits.
