@@ -497,24 +497,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
-name = "ferry-cli"
+name = "passa-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
- "ferry-core",
- "ferry-identity",
+ "passa-core",
+ "passa-identity",
  "tempfile",
 ]
 
 [[package]]
-name = "ferry-core"
+name = "passa-core"
 version = "0.1.0"
 dependencies = [
- "ferry-discovery",
- "ferry-identity",
- "ferry-protocol",
- "ferry-storage",
- "ferry-transport",
+ "passa-discovery",
+ "passa-identity",
+ "passa-protocol",
+ "passa-storage",
+ "passa-transport",
  "if-addrs",
  "prost",
  "ring",
@@ -525,11 +525,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "ferry-discovery"
+name = "passa-discovery"
 version = "0.1.0"
 dependencies = [
- "ferry-identity",
- "ferry-protocol",
+ "passa-identity",
+ "passa-protocol",
  "if-addrs",
  "mdns-sd",
  "proptest",
@@ -539,15 +539,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "ferry-ffi"
+name = "passa-ffi"
 version = "0.1.0"
 dependencies = [
- "ferry-core",
+ "passa-core",
  "uniffi",
 ]
 
 [[package]]
-name = "ferry-identity"
+name = "passa-identity"
 version = "0.1.0"
 dependencies = [
  "data-encoding",
@@ -560,7 +560,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ferry-proto"
+name = "passa-proto"
 version = "0.1.0"
 dependencies = [
  "prost",
@@ -569,10 +569,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "ferry-protocol"
+name = "passa-protocol"
 version = "0.1.0"
 dependencies = [
- "ferry-proto",
+ "passa-proto",
  "proptest",
  "prost",
  "sha2",
@@ -580,10 +580,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "ferry-storage"
+name = "passa-storage"
 version = "0.1.0"
 dependencies = [
- "ferry-protocol",
+ "passa-protocol",
  "fs4",
  "proptest",
  "tempfile",
@@ -591,13 +591,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "ferry-transport"
+name = "passa-transport"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "ferry-identity",
- "ferry-protocol",
- "ferry-storage",
+ "passa-identity",
+ "passa-protocol",
+ "passa-storage",
  "quinn",
  "rcgen",
  "rustls",

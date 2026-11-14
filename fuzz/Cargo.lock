@@ -126,16 +126,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
-name = "ferry-fuzz"
+name = "passa-fuzz"
 version = "0.0.0"
 dependencies = [
- "ferry-protocol",
+ "passa-protocol",
  "libfuzzer-sys",
  "prost",
 ]
 
 [[package]]
-name = "ferry-proto"
+name = "passa-proto"
 version = "0.1.0"
 dependencies = [
  "prost",
@@ -144,10 +144,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "ferry-protocol"
+name = "passa-protocol"
 version = "0.1.0"
 dependencies = [
- "ferry-proto",
+ "passa-proto",
  "prost",
  "sha2",
  "unicode-normalization",

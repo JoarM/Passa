@@ -5,9 +5,9 @@
 
 use std::collections::HashSet;
 
-use ferry_protocol::offer::validate_offer;
-use ferry_protocol::path::validate_path;
-use ferry_protocol::proto::Offer;
+use passa_protocol::offer::validate_offer;
+use passa_protocol::path::validate_path;
+use passa_protocol::proto::Offer;
 use libfuzzer_sys::fuzz_target;
 use prost::Message;
 

@@ -12,13 +12,13 @@ publish = false
 [workspace.dependencies]
 # Internal crates. Add an entry when a crate is first used by another one.
 # The planned dependency graph is in architecture.md §2.
-ferry-proto = { path = "crates/ferry-proto" }
-ferry-protocol = { path = "crates/ferry-protocol" }
-ferry-transport = { path = "crates/ferry-transport" }
-ferry-discovery = { path = "crates/ferry-discovery" }
-ferry-identity = { path = "crates/ferry-identity" }
-ferry-storage = { path = "crates/ferry-storage" }
-ferry-core = { path = "crates/ferry-core" }
+passa-proto = { path = "crates/passa-proto" }
+passa-protocol = { path = "crates/passa-protocol" }
+passa-transport = { path = "crates/passa-transport" }
+passa-discovery = { path = "crates/passa-discovery" }
+passa-identity = { path = "crates/passa-identity" }
+passa-storage = { path = "crates/passa-storage" }
+passa-core = { path = "crates/passa-core" }
 
 # Protobuf
 prost = "0.14.6"
@@ -63,7 +63,7 @@ serde_json = "1.0.154"
 # Free disk space (fs4::available_space) without unsafe code of our own.
 fs4 = "1.1.0"
 
-# Command line (ferry-cli only)
+# Command line (passa-cli only)
 clap = { version = "4.6.7", features = ["derive"] }
 
 # Testing

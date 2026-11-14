@@ -1,7 +1,7 @@
 # Protocol Specification
 
 **Status:** Draft, version 1.0
-**Working name:** *Ferry*. This is a placeholder until the product has a real name. It appears in service names, ALPN identifiers and file extensions, and all of these will change with the name.
+**Name:** *Passa*. The name is part of the wire protocol: it appears in the mDNS service type, the UDP announcement magic, the pairing link scheme, the ALPN identifier, the verification code domain string, the certificate name and the temporary file extension. Changing any of them breaks compatibility with earlier versions.
 
 This document describes how two devices discover each other, set up a secure connection and transfer files. It follows the decisions in [mission.md](mission.md): QUIC with TLS 1.3, self-signed device certificates with fingerprint pinning, protobuf messages, and mDNS discovery with fallbacks.
 
@@ -47,7 +47,7 @@ The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** fol
 
 - On first launch, each device generates an **Ed25519** key pair and keeps it in the platform's secure storage (Windows DPAPI / Credential Locker, the macOS/iOS Keychain, the Android Keystore).
 - From that key, the device creates a **self-signed X.509 certificate**:
-  - Subject CN: `ferry-device`. The device name is **not** included, because it can change.
+  - Subject CN: `passa-device`. The device name is **not** included, because it can change.
   - Validity: from now until 100 years from now. Validity dates are not checked (see 2.3).
 - The device MAY create a new certificate at any time, as long as it keeps the same key pair. Its identity stays the same.
 
@@ -81,9 +81,9 @@ A device listens for incoming connections and advertises itself whenever the app
 
 ### 3.1 mDNS / DNS-SD (primary, all platforms)
 
-- Service type: `_ferry._udp.local.`
+- Service type: `_passa._udp.local.`
 - Instance name: the device's user-visible name followed by its short fingerprint, e.g. `Joar's MacBook (MFRG)`, so two devices with the same name don't clash. At most 63 bytes; the name is shortened to fit.
-- Host name: `ferry-<first 16 characters of the device ID>.local.`, so it never clashes with the computer's own host name.
+- Host name: `passa-<first 16 characters of the device ID>.local.`, so it never clashes with the computer's own host name.
 - SRV record: the device's hostname and its QUIC port.
 - TXT record keys:
 
@@ -102,7 +102,7 @@ On networks where mDNS doesn't work, devices also use a small UDP announcement p
 
 - Multicast group: `239.255.70.70` (IPv4, organization-local scope), port `47471`.
 - Each announcement is also sent to the subnet's broadcast address on the same port, for networks that drop multicast.
-- Payload: a single `Announce` protobuf message (Appendix A), prefixed with the 4-byte magic number `FRY1`.
+- Payload: a single `Announce` protobuf message (Appendix A), prefixed with the 4-byte magic number `PSA1`.
 - When to send:
   - On startup and whenever the network changes, send `Announce` with `reply_requested = true`.
   - When an `Announce` with `reply_requested = true` arrives, reply with a unicast `Announce` (`reply_requested = false`) to the address it came from. Reply at most once per second to each device. (Replying only to new devices would miss a known device that restarted.)
@@ -119,7 +119,7 @@ On networks where mDNS doesn't work, devices also use a small UDP announcement p
 - **QR code:** the receiver can show a QR code containing:
 
   ```
-  ferry://connect?v=1&h=192.168.1.20&h=fe80::1%253&p=47470&id=<device-id>
+  passa://connect?v=1&h=192.168.1.20&h=fe80::1%253&p=47470&id=<device-id>
   ```
 
   `h` MAY be repeated, once for each address. An IPv6 scope (after `%25`) SHOULD be the interface number, since interface names differ between devices; receivers also accept a name that exists locally. A receiver that can't use an `h` value skips it. Unknown parameters are ignored. When a device connects using a QR code, it MUST check the receiver's fingerprint against `id`. Because the QR code was scanned in person, the sender MAY offer to mark the receiver as trusted right away, without the verification code in §7.3.
@@ -134,7 +134,7 @@ On networks where mDNS doesn't work, devices also use a small UDP announcement p
 |---|---|
 | Implementation | `quinn` (Rust) |
 | Default port | `47470/udp`. If it's taken, use any free port and advertise that one. |
-| ALPN | `ferry/1`. The major version is part of the ALPN identifier. |
+| ALPN | `passa/1`. The major version is part of the ALPN identifier. |
 | TLS | 1.3 only, mutual authentication, Ed25519 (§2.3) |
 | Idle timeout | 30 s |
 | Keep-alive interval | 10 s |
@@ -221,7 +221,7 @@ The sender SHOULD check its own offer with the same rules before sending it.
 2. Each file stream starts with a `FileHeader` containing `transfer_id`, `entry_id` and `offset` (always 0 in v1.0).
 3. While streaming, the sender computes a **BLAKE3** hash of the file's contents. When the stream ends, it sends `FileDone { entry_id, blake3 }` on the control stream.
 4. The receiver:
-   - writes the incoming bytes to a temporary file (`<name>.ferrypart`) in the destination folder;
+   - writes the incoming bytes to a temporary file (`<name>.passapart`) in the destination folder;
    - checks that exactly `size` bytes were received and that the hash matches;
    - then atomically renames the temporary file to its final name (§8.3);
    - and replies with `FileResult { entry_id, OK | HASH_MISMATCH | SIZE_MISMATCH | WRITE_FAILED }`.
@@ -247,7 +247,7 @@ The sender SHOULD check its own offer with the same rules before sending it.
 
 - Either side can send `Cancel { reason }` at any time after its `Hello`, then close the connection with code `CANCELLED`. The side that receives `Cancel` also closes with `CANCELLED`.
 - A receiver that cancels before the `Offer` arrives doesn't know the `transfer_id` yet, so it sends `Cancel` with an empty `transfer_id`. A receiver that cancels before sending its `Hello` just closes with `CANCELLED`.
-- The receiver MUST delete all `.ferrypart` files for the transfer. Files already completed are kept.
+- The receiver MUST delete all `.passapart` files for the transfer. Files already completed are kept.
 - If the connection drops before `TransferResult`, both sides treat the transfer as cancelled.
 
 ### 6.7 Progress
@@ -277,7 +277,7 @@ A device's name is only for display. **Trust is always based on the fingerprint*
 To protect against an attacker on the same network intercepting the first connection, the user is shown a **6-digit verification code** when they mark a device as trusted (unless trust came from a QR code, §3.3):
 
 ```
-code = uint32_be( SHA-256( "ferry-sas-v1" ‖ min(fp_a, fp_b) ‖ max(fp_a, fp_b) )[0..4] ) mod 1 000 000
+code = uint32_be( SHA-256( "passa-sas-v1" ‖ min(fp_a, fp_b) ‖ max(fp_a, fp_b) )[0..4] ) mod 1 000 000
 ```
 
 The exchange happens on the control stream of an existing connection, at any time after `Hello`:
@@ -293,9 +293,9 @@ Test vectors (fingerprints as hex):
 
 | `fp_a` | `fp_b` | Code |
 |---|---|---|
-| `00` × 32 | `ff` × 32 | `848154` |
-| `01` × 32 | `02` × 32 | `775757` |
-| ASCII `0123456789abcdef0123456789abcdef` | ASCII `fedcba9876543210fedcba9876543210` | `071608` |
+| `00` × 32 | `ff` × 32 | `197813` |
+| `01` × 32 | `02` × 32 | `909848` |
+| ASCII `0123456789abcdef0123456789abcdef` | ASCII `fedcba9876543210fedcba9876543210` | `093329` |
 
 ---
 
@@ -351,7 +351,7 @@ Before accepting, the receiver SHOULD check that `total_size` plus a 1% margin f
 
 ## 10. Versioning
 
-- **Major version** (ALPN `ferry/N`): only changes for breaking changes. A device MAY support several major versions by offering several ALPN identifiers.
+- **Major version** (ALPN `passa/N`): only changes for breaking changes. A device MAY support several major versions by offering several ALPN identifiers.
 - **Minor version** (`Hello.protocol_version`): only adds features, and they are gated by `capabilities`.
 - Protobuf rules: never reuse or renumber a field, never change a field's type, and ignore unknown fields. Fields that are no longer used MUST be marked `reserved`.
 
@@ -380,4 +380,4 @@ Before accepting, the receiver SHOULD check that `total_size` plus a 1% margin f
 
 ## Appendix A: Protobuf schema
 
-The message schema is in [`proto/ferry/v1/ferry.proto`](proto/ferry/v1/ferry.proto). That file is the source of truth for message and field definitions. This document describes how and when each message is used.
+The message schema is in [`proto/passa/v1/passa.proto`](proto/passa/v1/passa.proto). That file is the source of truth for message and field definitions. This document describes how and when each message is used.

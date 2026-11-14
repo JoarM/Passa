@@ -1,5 +1,5 @@
 [package]
-name = "ferry-fuzz"
+name = "passa-fuzz"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -15,7 +15,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4.13"
 prost = "0.14.6"
-ferry-protocol = { path = "../crates/ferry-protocol" }
+passa-protocol = { path = "../crates/passa-protocol" }
 
 [[bin]]
 name = "decode_envelope"

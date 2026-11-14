@@ -5,7 +5,7 @@
 
 use std::path::{Component, Path};
 
-use ferry_protocol::path::validate_path;
+use passa_protocol::path::validate_path;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {

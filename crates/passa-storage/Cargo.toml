@@ -1,0 +1,20 @@
+[package]
+name = "passa-storage"
+description = "Storage provider interface and the built-in file system implementation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+passa-protocol.workspace = true
+fs4.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

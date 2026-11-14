@@ -1,6 +1,6 @@
 # Cross-machine test (Milestone 5)
 
-This checks that two `ferry-cli` nodes on different machines and operating systems find each other and transfer files with the full trust flow, over Wi-Fi and Ethernet. It's the last step of Milestone 5 in [roadmap.md](../roadmap.md).
+This checks that two `passa-cli` nodes on different machines and operating systems find each other and transfer files with the full trust flow, over Wi-Fi and Ethernet. It's the last step of Milestone 5 in [roadmap.md](../roadmap.md).
 
 You need a Windows PC and a Mac on the same network. Steps marked **(W)** run on Windows, **(M)** on the Mac, and **(both)** on each.
 
@@ -11,27 +11,27 @@ You need a Windows PC and a Mac on the same network. Steps marked **(W)** run on
 ```sh
 git clone https://github.com/JoarM/Ferry.git
 cd Ferry
-cargo build --release -p ferry-cli
+cargo build --release -p passa-cli
 ```
 
-The binary is `target/release/ferry-cli` (`target\release\ferry-cli.exe` on Windows). The commands below call it `ferry-cli`; use the full path or add it to your `PATH`.
+The binary is `target/release/passa-cli` (`target\release\passa-cli.exe` on Windows). The commands below call it `passa-cli`; use the full path or add it to your `PATH`.
 
 **(both)** Check the identity. The fingerprint stays the same between runs.
 
 ```sh
-ferry-cli --name "Test PC" info      # (W)
-ferry-cli --name "Test Mac" info     # (M)
+passa-cli --name "Test PC" info      # (W)
+passa-cli --name "Test Mac" info     # (M)
 ```
 
-Data (identity, settings, trust store) is kept in `%APPDATA%\Ferry\cli` on Windows and `~/Library/Application Support/Ferry/cli` on the Mac. Received files go to `Downloads/Ferry` unless you pass `--folder`.
+Data (identity, settings, trust store) is kept in `%APPDATA%\Passa\cli` on Windows and `~/Library/Application Support/Passa/cli` on the Mac. Received files go to `Downloads/Passa` unless you pass `--folder`.
 
 **Firewall and permissions:** the first time `listen` runs, Windows asks whether to allow it on networks. Allow it for **private** networks. macOS may ask whether the terminal can accept incoming connections or find devices on the local network. Allow both.
 
 ## 2. Discovery
 
-**(W)** `ferry-cli listen` and leave it running. Note the pairing link it prints.
+**(W)** `passa-cli listen` and leave it running. Note the pairing link it prints.
 
-**(M)** `ferry-cli devices --wait 5`. "Test PC" should be listed with its addresses.
+**(M)** `passa-cli devices --wait 5`. "Test PC" should be listed with its addresses.
 
 Then repeat with each discovery method alone, by restarting `listen` and running `devices` with the same flag on both machines:
 
@@ -45,12 +45,12 @@ Swap the roles (listen on the Mac, `devices` on Windows) and fill in the same ta
 
 ## 3. First transfer and the prompt
 
-**(W)** `ferry-cli listen`
+**(W)** `passa-cli listen`
 
 **(M)** Send a few files and a folder by device name:
 
 ```sh
-ferry-cli send "Test PC" ~/Pictures/some-photo.jpg ~/Documents/some-folder
+passa-cli send "Test PC" ~/Pictures/some-photo.jpg ~/Documents/some-folder
 ```
 
 On Windows the offer is shown with the sender's name, short fingerprint, item count and size. Answer `y`. Both sides should show progress and then `Completed: N items`.
@@ -73,11 +73,11 @@ Also try answering `n`: the sender should print `Declined: declined`.
 
 Check that the codes match, answer `y`, then `y` again to accept.
 
-**(M)** Send once more. Windows should print `Accepted automatically (trusted device).` without asking. **(W)** `ferry-cli trusted` lists the Mac as trusted.
+**(M)** Send once more. Windows should print `Accepted automatically (trusted device).` without asking. **(W)** `passa-cli trusted` lists the Mac as trusted.
 
 Trust is one way: sending from Windows to the Mac still asks on the Mac.
 
-**(W)** `ferry-cli block "Test Mac"`, then send from the Mac: it should print `Declined: declined`, and Windows shows nothing. Undo with `ferry-cli untrust "Test Mac"`.
+**(W)** `passa-cli block "Test Mac"`, then send from the Mac: it should print `Declined: declined`, and Windows shows nothing. Undo with `passa-cli untrust "Test Mac"`.
 
 ## 5. Large files and many small files
 
@@ -109,12 +109,12 @@ Send each one in both directions, over Wi-Fi and over Ethernet, and fill in the 
 
 ## 6. Interruptions
 
-Check that no `.ferrypart` files are left in the receive folder after each of these:
+Check that no `.passapart` files are left in the receive folder after each of these:
 
 | What | Expected |
 |---|---|
-| Ctrl+C on the sender during a large transfer | Receiver reports the transfer failed; no `.ferrypart` left |
-| Ctrl+C on the receiver during a large transfer | Sender reports the transfer failed. The receiver's `.ferrypart` is deleted the next time `ferry-cli` starts on that machine |
+| Ctrl+C on the sender during a large transfer | Receiver reports the transfer failed; no `.passapart` left |
+| Ctrl+C on the receiver during a large transfer | Sender reports the transfer failed. The receiver's `.passapart` is deleted the next time `passa-cli` starts on that machine |
 | Turn Wi-Fi off on one side during a transfer | Both report failure within about 30 s |
 | Block UDP port 47470 in the receiver's firewall, then send | Sender: `the device didn't answer; a firewall may be blocking UDP connections` after about 5 s |
 

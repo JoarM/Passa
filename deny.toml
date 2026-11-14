@@ -10,7 +10,7 @@ all-features = true
 yanked = "deny"
 ignore = [
     # basic-toml is unmaintained. It only comes in through uniffi_bindgen (the
-    # binding generator, enabled by ferry-ffi's `cli` feature), which is a
+    # binding generator, enabled by passa-ffi's `cli` feature), which is a
     # build tool and not part of the shipped library. It can't be upgraded
     # while uniffi is pinned for uniffi-bindgen-cs. Revisit on the next UniFFI
     # upgrade.

@@ -4,8 +4,8 @@
 
 #![no_main]
 
-use ferry_protocol::framing::{FrameDecoder, encode_frame};
-use ferry_protocol::proto::Envelope;
+use passa_protocol::framing::{FrameDecoder, encode_frame};
+use passa_protocol::proto::Envelope;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {

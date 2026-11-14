@@ -9,11 +9,11 @@
 
 use std::time::{Duration, Instant};
 
-use ferry_protocol::framing::FrameDecoder;
-use ferry_protocol::proto::{
+use passa_protocol::framing::FrameDecoder;
+use passa_protocol::proto::{
     DeviceType, Entry, EntryKind, Envelope, FileHeader, Hello, Offer, envelope::Message,
 };
-use ferry_protocol::session::{
+use passa_protocol::session::{
     Action, Decision, LocalInfo, ReceiverSession, SessionConfig, SessionEvent,
 };
 use libfuzzer_sys::fuzz_target;

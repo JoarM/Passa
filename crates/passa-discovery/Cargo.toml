@@ -1,0 +1,23 @@
+[package]
+name = "passa-discovery"
+description = "Device discovery: mDNS, UDP announcements and platform-reported peers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+passa-identity.workspace = true
+passa-protocol.workspace = true
+if-addrs.workspace = true
+mdns-sd.workspace = true
+prost.workspace = true
+socket2 = { workspace = true, features = ["all"] }
+tokio.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

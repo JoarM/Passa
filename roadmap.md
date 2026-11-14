@@ -25,7 +25,7 @@ Set up the repository so every later step is built, tested and checked automatic
 
 **Done when:** every push is built, linted and tested on all three desktop operating systems.
 
-### Milestone 1: Protocol logic (`ferry-protocol`)
+### Milestone 1: Protocol logic (`passa-protocol`)
 
 All protocol rules that can be checked without a network (architecture.md §3.2).
 
@@ -42,17 +42,17 @@ All protocol rules that can be checked without a network (architecture.md §3.2)
 
 ### Milestone 2: Identity and storage
 
-- [x] `ferry-identity`: Ed25519 key generation, self-signed certificate, fingerprint and its display formats (§2), and the `SecretStore` interface. Uses `ring` + `rcgen`; the key is stored as its 32-byte seed. Includes `MemorySecretStore` for tests and `FileSecretStore` (not secure) for `ferry-cli`.
-- [x] `ferry-storage`: the `StorageProvider` interface and `FsStorage` (architecture.md §3.4, §5.1): `.ferrypart` temporary files, atomic rename, ` (1)` names on conflict, fixing names Windows can't store, walking folders when sending, and free-space checks. The interface gained `create_directory` and `end_transfer`. Committing uses a hard link so it never replaces a file, with a check-and-rename fallback on FAT/exFAT.
+- [x] `passa-identity`: Ed25519 key generation, self-signed certificate, fingerprint and its display formats (§2), and the `SecretStore` interface. Uses `ring` + `rcgen`; the key is stored as its 32-byte seed. Includes `MemorySecretStore` for tests and `FileSecretStore` (not secure) for `passa-cli`.
+- [x] `passa-storage`: the `StorageProvider` interface and `FsStorage` (architecture.md §3.4, §5.1): `.passapart` temporary files, atomic rename, ` (1)` names on conflict, fixing names Windows can't store, walking folders when sending, and free-space checks. The interface gained `create_directory` and `end_transfer`. Committing uses a hard link so it never replaces a file, with a check-and-rename fallback on FAT/exFAT.
 - [x] Tests for both on a temporary folder, including Windows-specific names and paths. The Windows name rules are tested on every OS; symlink, permission and non-Unicode tests run on macOS/Linux CI only.
 - [x] Confirm the new tests pass on GitHub (macOS and Linux run tests that can't run on Windows). Passed on commit `2e33ccf`.
 
 **Done when:** a device has a lasting identity, and received files are written safely with no partial files left behind.
 
-### Milestone 3: Transport (`ferry-transport`)
+### Milestone 3: Transport (`passa-transport`)
 
 - [x] `quinn` endpoint with mutual TLS 1.3 that accepts only Ed25519 certificates and passes the peer's fingerprint to the application (§2.3, §4.1). One dual-stack UDP socket both listens and connects; `ring` is the only crypto backend.
-- [x] Connection driver that runs the `ferry-protocol` sessions over the control stream. Sessions gained `malformed_message` for frames that can't be decoded.
+- [x] Connection driver that runs the `passa-protocol` sessions over the control stream. Sessions gained `malformed_message` for frames that can't be decoded.
 - [x] File streams with BLAKE3 hashing and at most 4 files sent at once (§6.4). The sender reports `SOURCE_CHANGED` if a file's size or modification time changes while it's read.
 - [x] Trying all of a device's addresses in parallel ("happy eyeballs"), the 5 s handshake timeout and the "UDP may be blocked" error (§4.2).
 - [x] Integration tests that run two endpoints over loopback: files and folders, more files than streams, decline, cancelling from either side, a missing or changed source, a write failure, verification codes, identity mismatch, an unreachable address, happy eyeballs and dual-stack listening.
@@ -60,13 +60,13 @@ All protocol rules that can be checked without a network (architecture.md §3.2)
 
 **Done when:** two endpoints in one process can transfer files with verified hashes, and cancelling works from either side.
 
-### Milestone 4: Discovery (`ferry-discovery`)
+### Milestone 4: Discovery (`passa-discovery`)
 
-- [x] mDNS advertising and browsing of `_ferry._udp` (§3.1), using `mdns-sd`. Instance names include the short fingerprint so equal device names don't clash.
+- [x] mDNS advertising and browsing of `_passa._udp` (§3.1), using `mdns-sd`. Instance names include the short fingerprint so equal device names don't clash.
 - [x] UDP multicast/broadcast fallback (§3.2). Replies to `reply_requested` are rate-limited per device instead of only going to new devices, so a device that restarts is found again at once (protocol.md updated).
 - [x] External source for peers reported by the platform (for iOS).
 - [x] Peer table that merges sources by device ID and expires stale devices.
-- [x] Creating and parsing the `ferry://` pairing URI used in QR codes, and manual address entry (§3.3), including host names resolved by the system.
+- [x] Creating and parsing the `passa://` pairing URI used in QR codes, and manual address entry (§3.3), including host names resolved by the system.
 - [x] Tests: unit tests for the sans-IO parts, UDP discovery between two instances over loopback, and real mDNS and multicast tests. The real-network tests pass on Windows; CI runs them for information only, because CI machines may not support multicast.
 - [x] Confirm the tests pass on GitHub. Passed on commit `db3e3a0`, after fixing a race on Linux where a `Cancel` sent just before closing was reported as a lost connection. The informational real mDNS and multicast tests also passed on all three OSes.
 
@@ -74,40 +74,40 @@ All protocol rules that can be checked without a network (architecture.md §3.2)
 
 ### Milestone 5: Engine and CLI
 
-- [x] `ferry-core` engine (architecture.md §3.7): tokio runtime, engine task, device list, transfer registry and the command/event API.
+- [x] `passa-core` engine (architecture.md §3.7): tokio runtime, engine task, device list, transfer registry and the command/event API.
 - [x] Trust store and settings (JSON, written atomically). Trusted devices' offers are accepted automatically; unknown devices' offers prompt the user; blocked devices are declined (§7.2).
 - [x] Marking a device as trusted during a transfer, with verification codes (§7.3), and trusting through a QR code.
 - [x] Rate limits and the one-prompt-per-sender rule (§11).
 - [x] Check before connecting that an offer encodes to at most 16 MiB (§5.1), and tell the user to send fewer files (`TransferError::OfferTooLarge`).
-- [x] Delete `.ferrypart` files left behind by a crash or power loss: record open temporary files in the data folder and remove them on the next start (mission: no partial files left behind).
+- [x] Delete `.passapart` files left behind by a crash or power loss: record open temporary files in the data folder and remove them on the next start (mission: no partial files left behind).
 - [x] Integration tests with two engines in one process: accept, decline, verified trust and auto-accept (also after a restart), blocking, one prompt per sender and the rate limit, receiving turned off, cancelling during the prompt, QR pairing, saved device name, and a full disk.
 - [x] Confirm part 1 passes on GitHub. Passed on commit `545a869`.
-- [x] `ferry-cli` with `listen`, `send` and `devices` commands, plus `info`, `trusted`, `untrust` and `block`. `listen` asks before each offer and can compare verification codes (`v`). Tested end to end by running two `ferry-cli` processes, including the verification flow.
-- [ ] Confirm part 2 passes on GitHub.
-- [ ] **Cross-machine test:** transfer large files and folders between Windows and macOS using `ferry-cli`, over Wi-Fi and Ethernet. Steps and tables to fill in: [docs/cross-machine-test.md](docs/cross-machine-test.md).
+- [x] `passa-cli` with `listen`, `send` and `devices` commands, plus `info`, `trusted`, `untrust` and `block`. `listen` asks before each offer and can compare verification codes (`v`). Tested end to end by running two `passa-cli` processes, including the verification flow.
+- [x] Confirm part 2 passes on GitHub. Passed on commit `02f4787`.
+- [ ] **Cross-machine test:** transfer large files and folders between Windows and macOS using `passa-cli`, over Wi-Fi and Ethernet. Steps and tables to fill in: [docs/cross-machine-test.md](docs/cross-machine-test.md). **Deferred:** no Mac available yet (2026-11-14). Come back to it before Milestone 7 (Windows app); a Windows-to-Windows run can cover most of it in the meantime.
 
-**Done when:** two `ferry-cli` nodes on different machines and operating systems find each other and transfer files with the full trust flow, using no platform UI.
+**Done when:** two `passa-cli` nodes on different machines and operating systems find each other and transfer files with the full trust flow, using no platform UI.
 
-### Milestone 6: Bindings (`ferry-ffi`)
+### Milestone 6: Bindings (`passa-ffi`)
 
 Before starting:
 
-- [ ] **Choose the product name and replace the placeholder "Ferry".** Do this before the platform apps, because the name also sets app bundle IDs and store listings, and it's part of the wire protocol, so changing it after release breaks compatibility. Places that use it:
-  - mDNS service type `_ferry._udp` (protocol.md §3.1)
-  - UDP announcement magic `FRY1` (§3.2)
-  - QR code URI scheme `ferry://` (§3.3)
-  - ALPN `ferry/1` (§4.1)
-  - Temporary file extension `.ferrypart` (§6.4)
-  - Verification code domain string `"ferry-sas-v1"` (§7.3)
-  - Certificate CN `ferry-device` (§2.1)
-  - Protobuf package `ferry.v1` and the `proto/ferry/` folder
-  - Crate names `ferry-*`
+- [x] **Choose the product name: Passa.** It replaced the placeholder "Ferry" everywhere it appeared, including in the wire protocol:
+  - mDNS service type `_passa._udp` (protocol.md §3.1). No service named `passa` is registered with IANA.
+  - UDP announcement magic `PSA1` (§3.2)
+  - QR code URI scheme `passa://` (§3.3)
+  - ALPN `passa/1` (§4.1)
+  - Temporary file extension `.passapart` (§6.4)
+  - Verification code domain string `"passa-sas-v1"` (§7.3). The test vectors were recomputed and checked with .NET's SHA-256.
+  - Certificate CN `passa-device` (§2.1)
+  - Protobuf package `passa.v1` and the `proto/passa/` folder
+  - Crate names `passa-*`
 
-  Also check that the new name doesn't clash with an existing mDNS service type.
+  The GitHub repository is still `JoarM/Ferry`; renaming it is optional, since GitHub redirects the old URL.
 
 Then:
 
-- [ ] The full FFI API from architecture.md §4: `FerryCore`, commands, `SendItem`, events, and the `EventListener`, `StorageProvider` and `SecretStore` interfaces.
+- [ ] The full FFI API from architecture.md §4: `PassaCore`, commands, `SendItem`, events, and the `EventListener`, `StorageProvider` and `SecretStore` interfaces.
 - [ ] Build scripts: `.dll` plus C# bindings via `uniffi-bindgen-cs`; XCFramework plus a Swift package; `cargo-ndk` `.so` files plus a Kotlin library module.
 - [ ] **Manage the UniFFI version.** `uniffi-bindgen-cs` lags behind new UniFFI releases, so the workspace pins `uniffi` to a version it supports (architecture.md §9).
   - [x] Pin the exact `uniffi` version (`=0.32.0`) in the workspace `Cargo.toml`, with a comment explaining why.
@@ -115,8 +115,8 @@ Then:
   - [ ] Confirm which UniFFI features `uniffi-bindgen-cs` supports, and avoid any it doesn't (likely async functions, which the API already avoids).
   - Before any future UniFFI upgrade, check that a compatible `uniffi-bindgen-cs` release exists, and run the binding tests on all platforms. If `uniffi-bindgen-cs` stops being maintained, the fallback is csbindgen with a hand-written C interface for Windows only.
 - [ ] Open `FileHandle::Fd` (Android) as a Rust `File`. This needs `OwnedFd::from_raw_fd`, the workspace's first `unsafe` block, so keep it small, in one place, with a comment on why it's sound.
-- [ ] Open `SendItem::Handle` sources when each file's turn comes, not all at once when the offer is built (today `ferry-core` opens them all up front, which would hold thousands of file descriptors open on Android).
-- [ ] Binding tests on each platform (xUnit, XCTest, JUnit) that run a basic transfer against a `ferry-cli` peer.
+- [ ] Open `SendItem::Handle` sources when each file's turn comes, not all at once when the offer is built (today `passa-core` opens them all up front, which would hold thousands of file descriptors open on Android).
+- [ ] Binding tests on each platform (xUnit, XCTest, JUnit) that run a basic transfer against a `passa-cli` peer.
 - [ ] Build the bindings in CI.
 
 **Done when:** each platform can load the library and transfer a file through generated bindings.
