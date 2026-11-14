@@ -63,6 +63,9 @@ serde_json = "1.0.154"
 # Free disk space (fs4::available_space) without unsafe code of our own.
 fs4 = "1.1.0"
 
+# Command line (ferry-cli only)
+clap = { version = "4.6.7", features = ["derive"] }
+
 # Testing
 proptest = "1.12.0"
 tempfile = "3.27.0"

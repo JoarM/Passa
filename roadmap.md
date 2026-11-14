@@ -81,9 +81,10 @@ All protocol rules that can be checked without a network (architecture.md §3.2)
 - [x] Check before connecting that an offer encodes to at most 16 MiB (§5.1), and tell the user to send fewer files (`TransferError::OfferTooLarge`).
 - [x] Delete `.ferrypart` files left behind by a crash or power loss: record open temporary files in the data folder and remove them on the next start (mission: no partial files left behind).
 - [x] Integration tests with two engines in one process: accept, decline, verified trust and auto-accept (also after a restart), blocking, one prompt per sender and the rate limit, receiving turned off, cancelling during the prompt, QR pairing, saved device name, and a full disk.
-- [ ] Confirm part 1 passes on GitHub.
-- [ ] `ferry-cli` with `listen`, `send` and `devices` commands.
-- [ ] **Cross-machine test:** transfer large files and folders between Windows and macOS using `ferry-cli`, over Wi-Fi and Ethernet.
+- [x] Confirm part 1 passes on GitHub. Passed on commit `545a869`.
+- [x] `ferry-cli` with `listen`, `send` and `devices` commands, plus `info`, `trusted`, `untrust` and `block`. `listen` asks before each offer and can compare verification codes (`v`). Tested end to end by running two `ferry-cli` processes, including the verification flow.
+- [ ] Confirm part 2 passes on GitHub.
+- [ ] **Cross-machine test:** transfer large files and folders between Windows and macOS using `ferry-cli`, over Wi-Fi and Ethernet. Steps and tables to fill in: [docs/cross-machine-test.md](docs/cross-machine-test.md).
 
 **Done when:** two `ferry-cli` nodes on different machines and operating systems find each other and transfer files with the full trust flow, using no platform UI.
 

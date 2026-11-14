@@ -12,7 +12,12 @@ name = "ferry-cli"
 path = "src/main.rs"
 
 [dependencies]
+clap.workspace = true
 ferry-core.workspace = true
+ferry-identity.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

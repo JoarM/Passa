@@ -136,7 +136,7 @@ The only crate the platforms link to. It contains the UniFFI-exported API (§4) 
 
 ### 3.9 `ferry-cli`
 
-A command-line node for development: `ferry-cli listen`, `ferry-cli send <device> <files…>`, `ferry-cli devices`. It's used for integration tests, cross-machine testing and debugging the protocol without any UI. It's not shipped to users.
+A command-line node for development: `ferry-cli listen`, `ferry-cli send <device> <files…>`, `ferry-cli devices`, plus `info`, `trusted`, `untrust` and `block`. The device can be given as a name, short fingerprint, device ID, address or `ferry://` link. It keeps its key in a plain file (`FileSecretStore`) in its data folder, which is fine for development only. It's used for integration tests, cross-machine testing and debugging the protocol without any UI. It's not shipped to users.
 
 ## 4. The FFI API
 
