@@ -14,7 +14,7 @@ use std::sync::Arc;
 use passa_core as pc;
 
 pub use platform::{
-    EventListener, FileHandle, OutputFile, SecretStore, StorageError, StorageProvider,
+    EventListener, OutputFile, PlatformFile, SecretStore, StorageError, StorageProvider,
 };
 pub use types::*;
 

@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use passa_ffi::{
-    CoreConfig, CoreError, DeviceType, Direction, DiscoveryMode, Event, EventListener, FileHandle,
-    OutputFile, PassaCore, SecretStore, SendItem, StorageError, StorageProvider, TransferOutcome,
+    CoreConfig, CoreError, DeviceType, Direction, DiscoveryMode, Event, EventListener, OutputFile,
+    PassaCore, PlatformFile, SecretStore, SendItem, StorageError, StorageProvider, TransferOutcome,
     TrustState,
 };
 
@@ -50,9 +50,9 @@ struct AppStorage {
 }
 
 impl StorageProvider for AppStorage {
-    fn open_source(&self, source_id: String) -> Result<FileHandle, StorageError> {
+    fn open_source(&self, source_id: String) -> Result<PlatformFile, StorageError> {
         let path = self.sources.get(&source_id).ok_or(StorageError::NotFound)?;
-        Ok(FileHandle::Path {
+        Ok(PlatformFile::Path {
             path: path.display().to_string(),
         })
     }
@@ -82,7 +82,7 @@ impl StorageProvider for AppStorage {
             .insert(output_id.clone(), (temp.clone(), final_path));
         Ok(OutputFile {
             output_id,
-            handle: FileHandle::Path {
+            handle: PlatformFile::Path {
                 path: temp.display().to_string(),
             },
         })

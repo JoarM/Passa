@@ -155,9 +155,9 @@ public class BindingTests
     {
         public List<string> Released { get; } = [];
 
-        public FileHandle OpenSource(string sourceId) =>
+        public PlatformFile OpenSource(string sourceId) =>
             sources.TryGetValue(sourceId, out var path)
-                ? new FileHandle.Path(path)
+                ? new PlatformFile.Path(path)
                 : throw new StorageException.NotFound();
 
         public void ReleaseSource(string sourceId)

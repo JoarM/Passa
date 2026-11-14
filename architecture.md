@@ -214,7 +214,7 @@ pub fn transfer_error_message(error: TransferError) -> String;
 pub fn core_version() -> String;
 ```
 
-Rules for the FFI types, from the C# generator's limits: a field of an enum variant must not have the same name as another variant of that enum (so `FileFinished` has `failure`, not `error`, next to `Event::Error`), and foreign traits keep their Rust names in C# (`EventListener`, not `IEventListener`), because `uniffi-bindgen-cs` ignores renames for them.
+Rules for the FFI types, from the C# generator's limits: a field of an enum variant must not have the same name as another variant of that enum (so `FileFinished` has `failure`, not `error`, next to `Event::Error`), and foreign traits keep their Rust names in C# (`EventListener`, not `IEventListener`), because `uniffi-bindgen-cs` ignores renames for them. Type names must not clash with common platform types, since apps import both: `PlatformFile` rather than `FileHandle` (Foundation), and the Swift module `PassaCore` also contains a class `PassaCore`, so its types can't be written with a module prefix.
 
 Dropping the last reference to `PassaCore` stops the engine and waits up to a few seconds for it, including for the event thread to deliver what's queued. So the app must never drop it from a thread that the event listener waits for.
 
@@ -286,7 +286,7 @@ pub trait StorageProvider: Send + Sync {
     /// file's turn comes, not when the offer is built, so a large folder
     /// never holds thousands of files open. A source that fails to open
     /// fails as that one file.
-    fn open_source(&self, source_id: String) -> Result<FileHandle, StorageError>;
+    fn open_source(&self, source_id: String) -> Result<PlatformFile, StorageError>;
     /// Called exactly once after each successful open_source, when the file
     /// has been sent or has failed (e.g. to stop security-scoped access on iOS).
     fn release_source(&self, source_id: String);
@@ -312,7 +312,9 @@ pub trait StorageProvider: Send + Sync {
     fn free_space(&self) -> Option<u64>;
 }
 
-pub enum FileHandle {
+// Named PlatformFile, not FileHandle, so it doesn't clash with Foundation's FileHandle
+// in Swift. Converted to passa_storage::FileHandle inside the core.
+pub enum PlatformFile {
     Path { path: String },
     /// A raw file descriptor (Android, from ParcelFileDescriptor.detachFd()).
     /// The core takes ownership and closes it; the platform must not touch it
@@ -321,7 +323,7 @@ pub enum FileHandle {
     Fd { fd: i32 },
 }
 
-pub struct OutputFile { output_id: String, handle: FileHandle }
+pub struct OutputFile { output_id: String, handle: PlatformFile }
 ```
 
 All file **bytes** are read and written in Rust through the handle. The platform only opens, names and finalizes files, so large transfers never send data through the language bindings.
@@ -407,7 +409,7 @@ The main app and the extension may both be running at the same time. Both only r
 │  ├─ apple/                     # Xcode project: macOS app, iOS app, share extension
 │  │  └─ PassaCore/              # Swift package wrapping the XCFramework + bindings
 │  └─ android/                   # Gradle project; :core module holds bindings + .so files
-└─ scripts/                      # build-windows.ps1 (C# bindings), build-xcframework, build-android
+└─ scripts/                      # build-windows.ps1 (C#), build-apple.sh (Swift), build-android.sh (Kotlin)
 ```
 
 Generated bindings are **not committed**. Each platform's build runs the generator, so they never get out of sync with the Rust code.

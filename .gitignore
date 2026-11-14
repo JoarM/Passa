@@ -23,3 +23,12 @@ bin/
 obj/
 *.user
 TestResults/
+
+# Gradle
+.gradle/
+build/
+local.properties
+
+# Swift Package Manager
+.build/
+.swiftpm/

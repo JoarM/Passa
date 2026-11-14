@@ -11,3 +11,18 @@ global_methods_class_name = "PassaFfi"
 
 # Interfaces keep their Rust names (EventListener, not IEventListener):
 # uniffi-bindgen-cs ignores `rename` for foreign traits.
+
+[bindings.kotlin]
+# `app.passa` is a placeholder until the project has a domain; it must match
+# the Android library's namespace (platforms/android/core).
+package_name = "app.passa.core"
+# Loads libpassa_ffi.so on Android and the host library in JVM tests.
+cdylib_name = "passa_ffi"
+
+[bindings.swift]
+# The Swift package (platforms/apple/PassaCore) has a `PassaCore` target
+# with the generated Swift, on top of the `PassaFFI` XCFramework with the C
+# header and module map.
+module_name = "PassaCore"
+ffi_module_name = "PassaFFI"
+ffi_module_filename = "PassaFFI"

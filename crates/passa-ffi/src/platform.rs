@@ -26,7 +26,7 @@ pub trait EventListener: Send + Sync {
 #[uniffi::export(with_foreign)]
 pub trait StorageProvider: Send + Sync {
     /// Opens a file the platform passed as `SendItem::Handle`.
-    fn open_source(&self, source_id: String) -> Result<FileHandle, StorageError>;
+    fn open_source(&self, source_id: String) -> Result<PlatformFile, StorageError>;
     /// The core is done with a source; release any access to it.
     fn release_source(&self, source_id: String);
 
@@ -69,7 +69,7 @@ pub trait SecretStore: Send + Sync {
 /// How the core reads or writes a file. All file bytes are read and written
 /// in Rust.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
-pub enum FileHandle {
+pub enum PlatformFile {
     Path {
         path: String,
     },
@@ -80,16 +80,16 @@ pub enum FileHandle {
     },
 }
 
-impl From<FileHandle> for storage::FileHandle {
-    fn from(handle: FileHandle) -> Self {
+impl From<PlatformFile> for storage::FileHandle {
+    fn from(handle: PlatformFile) -> Self {
         match handle {
-            FileHandle::Path { path } => Self::Path(PathBuf::from(path)),
-            FileHandle::Fd { fd } => Self::Fd(fd),
+            PlatformFile::Path { path } => Self::Path(PathBuf::from(path)),
+            PlatformFile::Fd { fd } => Self::Fd(fd),
         }
     }
 }
 
-impl From<storage::FileHandle> for FileHandle {
+impl From<storage::FileHandle> for PlatformFile {
     fn from(handle: storage::FileHandle) -> Self {
         match handle {
             storage::FileHandle::Path(path) => Self::Path {
@@ -103,7 +103,7 @@ impl From<storage::FileHandle> for FileHandle {
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct OutputFile {
     pub output_id: String,
-    pub handle: FileHandle,
+    pub handle: PlatformFile,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Error)]

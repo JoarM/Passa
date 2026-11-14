@@ -126,9 +126,18 @@ Then, in three parts:
 
 **Part 3: Swift and Kotlin**
 
-- [ ] Build scripts: XCFramework plus a Swift package; `cargo-ndk` `.so` files plus a Kotlin library module.
-- [ ] XCTest and JUnit tests that transfer a file against a `passa-cli` peer. JUnit can run on the JVM against a host build of the library, which needs no emulator in CI.
-- [ ] Build and test the bindings in CI.
+- [x] Kotlin: `scripts/build-android.sh` builds `libpassa_ffi.so` for arm64-v8a, armeabi-v7a and x86_64 with `cargo-ndk` (API 26), a host build of the library and `passa-cli`, and generates the Kotlin bindings (package `app.passa.core`, a placeholder until there's a domain). `platforms/android` is a Gradle project (wrapper 8.14.3 with a pinned checksum, AGP 8.13, Kotlin 2.2) whose `:core` library module packages the bindings, the `.so` files, JNA and R8 keep rules into an AAR. Minimum Android 8.0 (API 26).
+- [x] JUnit tests (`platforms/android/core/src/test`) run on the JVM against the host build of the library, so they need no emulator: the same seven cases as the C# tests. Passing on Windows locally; the arm64 cross-build and the AAR also build locally.
+- [x] Swift: `scripts/build-apple.sh` builds static libraries for macOS (arm64 + x86_64), iOS and the iOS simulator (arm64 + x86_64), combines them into `PassaFFI.xcframework` with the C header and module map, and generates the Swift bindings. `platforms/apple/PassaCore` is a Swift package (`PassaFFI` binary target plus the `PassaCore` target). Minimum macOS 13 and iOS 16.
+- [x] XCTest tests (`platforms/apple/PassaCore/Tests`): the same seven cases, run with `swift test` on macOS. Not run locally (no Mac): CI is their first run.
+- [x] The FFI type `FileHandle` is now `PlatformFile`, because `FileHandle` clashes with Foundation's in Swift and can't be qualified (the `PassaCore` module also has a `PassaCore` class).
+- [x] Build and test the bindings in CI: Kotlin on Linux (all three ABIs, unit tests and the AAR), Swift on macOS (the full XCFramework and `swift test`).
+- [ ] Confirm part 3 passes on GitHub.
+
+**Decisions to confirm later.** Part 3 needed values the docs hadn't decided, so these are defaults. Each is repeated in the app milestone where it must be settled.
+
+- **Minimum OS versions:** Android 8.0 (API 26), macOS 13, iOS 16. Lower versions mean more users but less platform support (e.g. the Android pending-download flag needs API 29; a lower minSdk needs another way to hide incomplete files). Set in `scripts/build-android.sh` (`MIN_SDK`) and `platforms/android/core/build.gradle.kts` (`minSdk`); `scripts/build-apple.sh` (deployment targets) and `platforms/apple/PassaCore/Package.swift` (`platforms`). Each pair must match.
+- **Package and bundle IDs:** the Kotlin package and Android namespace are `app.passa.core`, a placeholder until the project has a domain. The Android application ID and the Apple bundle IDs (Milestones 8–10) should use the same prefix, and they can't change after the first store release. Set in `crates/passa-ffi/uniffi.toml` (`package_name`), the Gradle `namespace`, and the test source folder `platforms/android/core/src/test/kotlin/app/passa/core`.
 
 **UniFFI version:** `uniffi-bindgen-cs` lags behind new UniFFI releases, so the workspace pins `uniffi` to a version it supports (architecture.md §9).
 
@@ -162,6 +171,7 @@ Plus the platform work from architecture.md §6:
 
 #### Milestone 8: macOS (SwiftUI)
 
+- [ ] Confirm the minimum macOS version (macOS 13 for now) and choose the bundle ID prefix (Milestone 6, "Decisions to confirm later").
 - [ ] App with the core features above.
 - [ ] `SecretStore` using the Keychain.
 - [ ] Receive folder saved as a security-scoped bookmark (sandbox).
@@ -171,6 +181,7 @@ Plus the platform work from architecture.md §6:
 
 #### Milestone 9: Android (Kotlin / Compose)
 
+- [ ] Confirm the minimum Android version (API 26 for now; MediaStore pending entries need API 29) and replace the placeholder package `app.passa.core` before choosing the application ID (Milestone 6, "Decisions to confirm later").
 - [ ] App with the core features above.
 - [ ] `StorageProvider` using SAF for sending and MediaStore Downloads (pending entries) for receiving.
 - [ ] `SecretStore` using an Android Keystore-wrapped key.
@@ -181,6 +192,7 @@ Plus the platform work from architecture.md §6:
 
 #### Milestone 10: iOS (SwiftUI)
 
+- [ ] Confirm the minimum iOS version (iOS 16 for now) and use the bundle ID prefix chosen in Milestone 8 (Milestone 6, "Decisions to confirm later").
 - [ ] App with the core features above. Receives only while in the foreground.
 - [ ] `StorageProvider` using security-scoped URLs for sending and the Documents folder for receiving (visible in the Files app).
 - [ ] `SecretStore` using the Keychain, with a shared access group.
