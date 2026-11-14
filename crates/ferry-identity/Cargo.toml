@@ -8,6 +8,15 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+data-encoding.workspace = true
+rcgen.workspace = true
+ring.workspace = true
+sha2.workspace = true
+time.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

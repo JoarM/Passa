@@ -66,7 +66,7 @@ Dependencies: `ferry-proto`, `prost`, `sha2`, `unicode-normalization`. **No** `t
 
 ### 3.3 `ferry-identity`
 
-- Generates the Ed25519 key pair (`ed25519-dalek`) and the self-signed certificate (`rcgen`).
+- Generates the Ed25519 key pair (`ring`) and the self-signed certificate (`rcgen` on its `ring` backend). The key is stored as its 32-byte seed.
 - Fingerprint calculation and display formats (§2.2).
 - Loads and saves the private key through the `SecretStore` platform interface (§5.2). Creates a new key on first launch.
 
@@ -237,14 +237,22 @@ pub trait StorageProvider: Send + Sync {
     fn open_source(&self, source_id: String) -> Result<FileHandle, StorageError>;
     fn release_source(&self, source_id: String);
 
+    /// Create a directory entry from an offer (and any missing parents).
+    fn create_directory(&self, transfer: TransferId, relative_path: String)
+        -> Result<(), StorageError>;
     /// Create a temporary output file for an incoming entry.
     fn create_output(&self, transfer: TransferId, relative_path: String, size: u64)
         -> Result<OutputFile, StorageError>;
-    /// Make a completed output file visible under its final name. Returns that name.
+    /// Make a completed output file visible under its final name, never
+    /// replacing an existing file. Returns that name.
     fn commit_output(&self, output_id: String, modified_unix_ms: Option<i64>)
         -> Result<String, StorageError>;
     /// Delete a failed or cancelled output file.
     fn discard_output(&self, output_id: String);
+    /// The transfer is over: discard its uncommitted outputs and drop
+    /// per-transfer state, such as the new name of a top-level folder that
+    /// already existed (protocol.md §8.3).
+    fn end_transfer(&self, transfer: TransferId);
 
     fn free_space(&self) -> Option<u64>;
 }
@@ -362,10 +370,11 @@ Generated bindings are **not committed**. Each platform's build runs the generat
 | Area | Crates |
 |---|---|
 | Async and networking | `tokio`, `quinn`, `rustls`, `socket2` |
-| Crypto | `ed25519-dalek`, `rcgen`, `sha2`, `blake3` |
+| Crypto | `ring` (the one crypto backend, also for `rustls`), `rcgen`, `sha2`, `blake3`, `zeroize` |
+| Files | `fs4` (free space) |
 | Encoding | `prost`, `prost-build`, `protox`, `serde`, `serde_json` |
 | Discovery | `mdns-sd` |
 | Bindings | `uniffi` `=0.32.0`, pinned to what `uniffi-bindgen-cs` `v0.12.0+v0.32.0` supports |
+| Other | `unicode-normalization`, `tracing`, `thiserror` |
 
 The Rust toolchain is pinned to 1.100.0 in `rust-toolchain.toml`. The workspace uses the 2024 edition.
-| Other | `unicode-normalization`, `tracing`, `thiserror` |

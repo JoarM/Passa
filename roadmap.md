@@ -36,15 +36,16 @@ All protocol rules that can be checked without a network (architecture.md §3.2)
 - [x] Property tests (`proptest`) for framing, paths, offers and the state machines.
 - [x] `cargo-fuzz` targets for envelope decoding, path validation, offer validation and the receiver session, run for 60 s each in CI.
 - [x] Spec gaps found while implementing are now in protocol.md: the Offer and OfferResponse timeouts, the receiver lingering before it closes, ignoring unknown message types after Hello, cancelling before the Offer, failure handling in §6.4, and the trust exchange steps in §7.3.
-- [ ] Confirm the fuzz job passes on GitHub. The targets compile locally, but cargo-fuzz isn't set up on this Windows machine.
+- [x] Confirm the fuzz job passes on GitHub. Passed on commit `8cb6be8`, after fixing the job to build for the glibc target instead of musl.
 
 **Done when:** every transition and error case in protocol.md §6 has a test.
 
 ### Milestone 2: Identity and storage
 
-- [ ] `ferry-identity`: Ed25519 key generation, self-signed certificate, fingerprint and its display formats (§2), and the `SecretStore` interface.
-- [ ] `ferry-storage`: the `StorageProvider` interface and `FsStorage` (architecture.md §3.4, §5.1): `.ferrypart` temporary files, atomic rename, ` (1)` names on conflict, fixing names Windows can't store, walking folders when sending, and free-space checks.
-- [ ] Tests for both on a temporary folder, including Windows-specific names and paths.
+- [x] `ferry-identity`: Ed25519 key generation, self-signed certificate, fingerprint and its display formats (§2), and the `SecretStore` interface. Uses `ring` + `rcgen`; the key is stored as its 32-byte seed. Includes `MemorySecretStore` for tests and `FileSecretStore` (not secure) for `ferry-cli`.
+- [x] `ferry-storage`: the `StorageProvider` interface and `FsStorage` (architecture.md §3.4, §5.1): `.ferrypart` temporary files, atomic rename, ` (1)` names on conflict, fixing names Windows can't store, walking folders when sending, and free-space checks. The interface gained `create_directory` and `end_transfer`. Committing uses a hard link so it never replaces a file, with a check-and-rename fallback on FAT/exFAT.
+- [x] Tests for both on a temporary folder, including Windows-specific names and paths. The Windows name rules are tested on every OS; symlink, permission and non-Unicode tests run on macOS/Linux CI only.
+- [ ] Confirm the new tests pass on GitHub (macOS and Linux run tests that can't run on Windows).
 
 **Done when:** a device has a lasting identity, and received files are written safely with no partial files left behind.
 
@@ -74,6 +75,7 @@ All protocol rules that can be checked without a network (architecture.md §3.2)
 - [ ] Trust store and settings (JSON, written atomically). Trusted devices' offers are accepted automatically; unknown devices' offers prompt the user; blocked devices are declined (§7.2).
 - [ ] Marking a device as trusted during a transfer, with verification codes (§7.3), and trusting through a QR code.
 - [ ] Rate limits and the one-prompt-per-sender rule (§11).
+- [ ] Delete `.ferrypart` files left behind by a crash or power loss: record open temporary files in the data folder and remove them on the next start (mission: no partial files left behind).
 - [ ] `ferry-cli` with `listen`, `send` and `devices` commands.
 - [ ] **Cross-machine test:** transfer large files and folders between Windows and macOS using `ferry-cli`, over Wi-Fi and Ethernet.
 
@@ -105,6 +107,7 @@ Then:
   - [ ] Pin the `uniffi-bindgen-cs` version (`v0.12.0+v0.32.0`) in the build scripts.
   - [ ] Confirm which UniFFI features `uniffi-bindgen-cs` supports, and avoid any it doesn't (likely async functions, which the API already avoids).
   - Before any future UniFFI upgrade, check that a compatible `uniffi-bindgen-cs` release exists, and run the binding tests on all platforms. If `uniffi-bindgen-cs` stops being maintained, the fallback is csbindgen with a hand-written C interface for Windows only.
+- [ ] Open `FileHandle::Fd` (Android) as a Rust `File`. This needs `OwnedFd::from_raw_fd`, the workspace's first `unsafe` block, so keep it small, in one place, with a comment on why it's sound.
 - [ ] Binding tests on each platform (xUnit, XCTest, JUnit) that run a basic transfer against a `ferry-cli` peer.
 - [ ] Build the bindings in CI.
 

@@ -58,7 +58,7 @@ fingerprint = SHA-256( DER-encoded SubjectPublicKeyInfo )
 ```
 
 - The fingerprint is a 32-byte value and is the device's **permanent identity**.
-- It is shown to users as the first 16 bytes in **Base32 (RFC 4648, no padding), in groups of 4**, e.g. `MFRG-GZDF-MZTW-Q2LK-NNWG-23TP`. Short form (shown in transfer prompts): the first group only.
+- It is shown to users as the first 15 bytes in **Base32 (RFC 4648, no padding), in groups of 4** (24 characters, 120 bits), e.g. `MFRG-GZDF-MZTW-Q2LK-NNWG-23TP`. Short form (shown in transfer prompts): the first group only.
 - The **device ID** used in discovery is the full fingerprint, encoded as unpadded base32 (lowercase).
 
 ### 2.3 Certificate validation

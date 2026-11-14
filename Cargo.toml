@@ -13,6 +13,7 @@ publish = false
 # Internal crates. Add an entry when a crate is first used by another one.
 # The planned dependency graph is in architecture.md §2.
 ferry-proto = { path = "crates/ferry-proto" }
+ferry-protocol = { path = "crates/ferry-protocol" }
 ferry-core = { path = "crates/ferry-core" }
 
 # Protobuf
@@ -29,9 +30,21 @@ uniffi = "=0.32.0"
 # Crypto and text
 sha2 = "0.11.1"
 unicode-normalization = "0.1.26"
+# ring is the one crypto backend for the whole app (rcgen now, rustls in
+# Milestone 3). It cross-compiles to every target without CMake or NASM.
+ring = "0.17.14"
+rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "ring"] }
+time = "0.3.55"
+data-encoding = "2.11.1"
+zeroize = "1.9.1"
+
+# Files
+# Free disk space (fs4::available_space) without unsafe code of our own.
+fs4 = "1.1.0"
 
 # Testing
 proptest = "1.12.0"
+tempfile = "3.27.0"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
