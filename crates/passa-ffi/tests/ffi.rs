@@ -173,6 +173,10 @@ fn transfer_through_platform_interfaces() {
     receiver.start();
     let port = wait_for_port(&receiver);
     let me = receiver.this_device();
+    assert_eq!(
+        me.receive_folder.as_deref(),
+        Some(inbox.display().to_string().as_str())
+    );
     assert_eq!(me.id.len(), 52);
     assert_eq!(me.fingerprint.len(), 29);
     assert!(me.fingerprint.starts_with(&me.short_fingerprint));
@@ -287,6 +291,8 @@ fn receiving_through_a_storage_provider() {
     )
     .unwrap();
     receiver.start();
+    // A platform storage provider has no receive folder.
+    assert_eq!(receiver.this_device().receive_folder, None);
     let port = wait_for_port(&receiver);
 
     let file = dir.path().join("note.txt");

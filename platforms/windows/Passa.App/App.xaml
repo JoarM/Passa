@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="Passa.App.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!--
+                The brand layer (branddesign.md §7). Native controls stay native;
+                only the accent changes. Plain Ember never sits behind text:
+                light mode uses Ember Deep with white text (5.4:1), dark mode
+                Ember Light with Ink text (7.3:1).
+            -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#B8441C" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#C45429" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#A33B17" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#B8441C" />
+                    <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#8F3414" />
+                    <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#8F3414" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#FFFFFF" />
+
+                    <SolidColorBrush x:Key="EmberBrush" Color="#F2683C" />
+                    <SolidColorBrush x:Key="InkBrush" Color="#1F1A24" />
+                    <SolidColorBrush x:Key="DeviceIconBrush" Color="#B8441C" />
+                    <SolidColorBrush x:Key="DeviceTintBrush" Color="#FDECE5" />
+                    <SolidColorBrush x:Key="DropTargetBrush" Color="#FFF7F3" />
+                    <SolidColorBrush x:Key="SeverityDoneBrush" Color="#2E7D5B" />
+                    <SolidColorBrush x:Key="SeverityNeutralBrush" Color="#6B6470" />
+                    <SolidColorBrush x:Key="SeverityLookBrush" Color="#8A6100" />
+                    <SolidColorBrush x:Key="SeverityFailedBrush" Color="#C62828" />
+                    <SolidColorBrush x:Key="VerificationBackgroundBrush" Color="#FAF6F2" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF8A5C" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF9B72" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#F07A4D" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#FF8A5C" />
+                    <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#FFAD8A" />
+                    <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#FFAD8A" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#1F1A24" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#1F1A24" />
+
+                    <SolidColorBrush x:Key="EmberBrush" Color="#FF8A5C" />
+                    <SolidColorBrush x:Key="InkBrush" Color="#F3EEE9" />
+                    <SolidColorBrush x:Key="DeviceIconBrush" Color="#FF8A5C" />
+                    <SolidColorBrush x:Key="DeviceTintBrush" Color="#3A2A28" />
+                    <SolidColorBrush x:Key="DropTargetBrush" Color="#33241F" />
+                    <SolidColorBrush x:Key="SeverityDoneBrush" Color="#5CC495" />
+                    <SolidColorBrush x:Key="SeverityNeutralBrush" Color="#A9A2AE" />
+                    <SolidColorBrush x:Key="SeverityLookBrush" Color="#F2B84B" />
+                    <SolidColorBrush x:Key="SeverityFailedBrush" Color="#FF8A80" />
+                    <SolidColorBrush x:Key="VerificationBackgroundBrush" Color="#26222D" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!--
+                WinUI's controls (toggles, accent buttons, links, focus) take their
+                accent from these colors, not from the brushes above: light mode
+                fills with Dark1 and writes accent text in Dark2, dark mode fills
+                with Light2 and writes accent text in Light3.
+            -->
+            <Color x:Key="SystemAccentColor">#F2683C</Color>
+            <Color x:Key="SystemAccentColorDark1">#B8441C</Color>
+            <Color x:Key="SystemAccentColorDark2">#8F3414</Color>
+            <Color x:Key="SystemAccentColorDark3">#6E2810</Color>
+            <Color x:Key="SystemAccentColorLight1">#F57A50</Color>
+            <Color x:Key="SystemAccentColorLight2">#FF8A5C</Color>
+            <Color x:Key="SystemAccentColorLight3">#FFAD8A</Color>
+
+            <!-- Shapes (branddesign.md §4): one step rounder than Fluent's defaults. -->
+            <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+            <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
+            <CornerRadius x:Key="CardCornerRadius">12</CornerRadius>
+            <CornerRadius x:Key="TileCornerRadius">16</CornerRadius>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

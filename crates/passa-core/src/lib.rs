@@ -125,7 +125,12 @@ impl PassaCore {
             .clone()
             .unwrap_or_else(|| passa_discovery::peer::clean_name(&config.default_device_name));
         let shared = Arc::new(Mutex::new(Engine::initial_shared(
-            &identity, name, &config, &settings, &trust,
+            &identity,
+            name,
+            &config,
+            &settings,
+            &trust,
+            built_in_storage,
         )));
         let (commands, commands_rx) = mpsc::unbounded_channel();
         let parts = Parts {

@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Design canvas: "Windows: settings and trusted devices". -->
+<Page
+    x:Class="Passa.App.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Passa.App"
+    xmlns:w="using:Passa.Windows"
+    Background="Transparent">
+
+    <Grid Padding="16,4,0,0" ColumnSpacing="0">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="300" />
+        </Grid.ColumnDefinitions>
+
+        <ScrollViewer Background="{ThemeResource LayerFillColorDefaultBrush}"
+                      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0"
+                      CornerRadius="12,0,0,0">
+            <StackPanel Padding="24,20,40,32" Spacing="8" MaxWidth="900" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="-8,0,0,8">
+                    <Button Style="{StaticResource SubtleButtonStyle}" AutomationProperties.Name="Back to Send" Click="Back_Click">
+                        <FontIcon Glyph="&#xE72B;" FontSize="16" />
+                    </Button>
+                    <TextBlock Text="Settings" Style="{StaticResource SubtitleTextBlockStyle}" FontSize="28" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <TextBlock Text="This PC" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,2" />
+                <Grid Padding="16,14" ColumnSpacing="16" CornerRadius="10"
+                      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Device name" />
+                        <TextBlock Text="What others see in their device list" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <TextBox Grid.Column="1" x:Name="NameBox" Width="260" MaxLength="63"
+                             AutomationProperties.Name="Device name"
+                             LostFocus="NameBox_LostFocus" KeyDown="NameBox_KeyDown" />
+                </Grid>
+                <Grid Padding="16,14" ColumnSpacing="16" CornerRadius="10"
+                      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Receiving" />
+                        <TextBlock Text="When off, Passa isn't visible on the network and nobody can send to you" TextWrapping="Wrap"
+                                   Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="1" OnContent="On" OffContent="Off" IsOn="{x:Bind Model.Receiving, Mode=TwoWay}" AutomationProperties.Name="Receiving" />
+                </Grid>
+                <Grid Padding="16,14" ColumnSpacing="16" CornerRadius="10"
+                      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Receive folder" />
+                        <TextBlock Text="{x:Bind Model.ReceiveFolder, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Change…" Click="ChangeFolder_Click" />
+                </Grid>
+                <Grid Padding="16,14" ColumnSpacing="16" CornerRadius="10"
+                      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Identity" />
+                        <TextBlock Text="Others can check this when they trust you" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{x:Bind Model.Fingerprint, Mode=OneWay}" FontFamily="Cascadia Mono, Consolas"
+                               VerticalAlignment="Center" IsTextSelectionEnabled="True" />
+                </Grid>
+
+                <TextBlock Text="Trusted and blocked devices" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,18,0,0" />
+                <TextBlock Text="Trusted devices can send to this PC without asking. Offers from blocked devices are declined without asking you."
+                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
+                <TextBlock Text="No trusted or blocked devices yet." Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Visibility="{x:Bind local:Ui.Hide(HasTrusted)}" />
+                <ItemsRepeater ItemsSource="{x:Bind Model.TrustedDevices}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="8" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="w:TrustedItem">
+                            <Grid Padding="16,12" ColumnSpacing="14" CornerRadius="10"
+                                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="{x:Bind local:SettingsPage.TrustGlyph(IsBlocked)}" FontSize="18"
+                                          Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{x:Bind Name}" />
+                                    <TextBlock Text="{x:Bind Detail}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Button Content="{x:Bind local:SettingsPage.RemoveText(IsBlocked)}" Tag="{x:Bind Id}" Click="Untrust_Click" />
+                                    <Button Content="Block" Tag="{x:Bind Id}" Click="Block_Click"
+                                            Visibility="{x:Bind local:Ui.Hide(IsBlocked)}" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel Grid.Column="1" Padding="28,76,28,24" Spacing="14">
+            <TextBlock Text="About trust" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Text="Trust goes one way. Trusting a device lets it send here without asking; it doesn't change what that device does with files from this PC." />
+            <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Text="To trust a new device, choose Trust… when it offers you files, or scan its QR code." />
+            <TextBlock x:Name="VersionText" Style="{StaticResource CaptionTextBlockStyle}" Margin="0,24,0,0"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+    </Grid>
+</Page>

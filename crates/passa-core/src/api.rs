@@ -93,6 +93,9 @@ pub struct ThisDevice {
     /// The QUIC port, once started.
     pub port: Option<u16>,
     pub receiving: bool,
+    /// Where the built-in storage saves files. `None` with a platform
+    /// storage provider.
+    pub receive_folder: Option<PathBuf>,
 }
 
 /// A device in the trust store.

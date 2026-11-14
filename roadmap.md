@@ -164,14 +164,30 @@ Plus the platform work from architecture.md §6:
 
 #### Milestone 7: Windows (WinUI 3 / C#)
 
-- [ ] App with the core features above.
-- [ ] `SecretStore` using DPAPI.
-- [ ] Network change detection.
-- [ ] Tray icon for receiving in the background.
-- [ ] "Send with Passa" in Explorer's right-click menu: the Windows 11 main menu (an `IExplorerCommand` handler, which the MSIX package's identity allows) and the classic "Send to" submenu. Both open a compact device picker (design canvas: "Windows: Send with Passa from Explorer").
-- [ ] First run asks for a device name only when the PC's name looks generated (e.g. `DESKTOP-4F7K2Q`), pre-filled with a suggestion from the Windows account (branddesign.md §12).
+Minimum Windows 10 version 2004 (build 19041), decided 2026-11-14; Windows 10 gets a plain background instead of Mica. Built with Windows App SDK 2.6 and .NET 10, self-contained (no runtime to install).
+
+**Part 1: the app and core features**
+
+- [x] `platforms/windows/Passa.Windows`: everything that isn't UI, unit tested in `Passa.Windows.Tests` (23 tests, including two loopback transfers through the view models): the DPAPI `SecretStore` (current user, extra entropy, atomic writes), `MainViewModel` fed by core events moved to the UI thread, the transfer wording from the design canvas board "Every way a transfer ends", and sizes formatted like `passa-cli`.
+- [x] `platforms/windows/Passa.App`: the WinUI 3 app following the design canvas: device tiles (click to pick files, or drop files on one), transfers with progress and follow-ups, the no-devices state, the incoming offer prompt, verification codes (asking and answering), pairing by QR code and by address, firewall help, settings with trusted and blocked devices, and the receiving switch. Ember accent and rounder corners per branddesign.md.
+- [x] Checked by hand against `passa-cli` peers on this PC: discovery, an offer, decline, the full trust flow (code shown on both sides, the offer comes back, then accepted), and settings.
+- [x] The core now reports the receive folder in `ThisDevice` (and republishes it when it changes).
+- [x] CI builds the app and runs its tests on Windows.
+- [ ] Confirm part 1 passes on GitHub.
+
+**Part 2: background and system integration**
+
+- [ ] Single instance, closing to the tray, and the tray icon with its popup (receiving on/off, recent transfers) in the three states from the design.
+- [ ] Offer notifications with Accept and Decline when the window is hidden (Windows App SDK app notifications).
+- [ ] Network change detection (`NetworkInformation.NetworkStatusChanged` → `network_changed`).
 - [ ] Detect a network set to Public, where Windows blocks incoming connections despite the firewall rule for private networks, and show the firewall help (design canvas: "Windows: firewall help, Public network").
-- [ ] Installer (MSIX) that adds the firewall rule.
+- [ ] First run: the welcome screen, which asks for a device name only when the PC's name looks generated (e.g. `DESKTOP-4F7K2Q`), pre-filled with a suggestion from the Windows account (branddesign.md §12). `DeviceInfo.LooksGenerated` and `SuggestedName` exist and are tested.
+- [ ] Device type detection beyond desktop/laptop (e.g. tablets), and the window icon.
+
+**Part 3: Explorer and installer**
+
+- [ ] "Send with Passa" in Explorer's right-click menu: the Windows 11 main menu (an `IExplorerCommand` handler, which the MSIX package's identity allows) and the classic "Send to" submenu. Both open a compact device picker (design canvas: "Windows: Send with Passa from Explorer").
+- [ ] Installer (MSIX) that adds the firewall rule, with the app icons from the design, signed in CI.
 
 #### Milestone 8: macOS (SwiftUI)
 

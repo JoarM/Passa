@@ -217,6 +217,7 @@ impl Engine {
         config: &CoreConfig,
         settings: &Settings,
         trust: &TrustStore,
+        built_in_storage: bool,
     ) -> Shared {
         Shared {
             started: false,
@@ -227,6 +228,9 @@ impl Engine {
                 device_type: config.device_type,
                 port: None,
                 receiving: settings.receiving,
+                receive_folder: built_in_storage
+                    .then(|| receive_folder(settings, config))
+                    .flatten(),
             },
             trusted: trust.devices(),
             pairing: None,
@@ -334,6 +338,10 @@ impl Engine {
                 device_type: self.config.device_type,
                 port,
                 receiving: self.settings.receiving,
+                receive_folder: self
+                    .built_in_storage
+                    .then(|| receive_folder(&self.settings, &self.config))
+                    .flatten(),
             },
             trusted: self.trust.devices(),
             pairing,
@@ -525,6 +533,7 @@ impl Engine {
                         Arc::new(FsStorage::new(&folder).with_journal(&self.journal_path));
                     self.settings.receive_folder = Some(folder);
                     self.save_settings();
+                    self.publish();
                 }
             }
             Command::ConnectUri { uri, trust } => {
@@ -1156,4 +1165,13 @@ fn pairing_addresses(local: SocketAddr) -> Vec<SocketAddr> {
     addresses.sort_by_key(|a| (a.is_ipv6(), *a));
     addresses.dedup();
     addresses
+}
+
+/// The folder the built-in storage saves into: the user's choice, else the
+/// app's default.
+fn receive_folder(settings: &Settings, config: &CoreConfig) -> Option<std::path::PathBuf> {
+    settings
+        .receive_folder
+        .clone()
+        .or_else(|| config.default_receive_folder.clone())
 }

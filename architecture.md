@@ -409,7 +409,7 @@ Unlike iOS, the macOS Share menu extension doesn't run a core. It shows the devi
 │  ├─ passa-ffi/
 │  └─ passa-cli/
 ├─ platforms/
-│  ├─ windows/                   # WinUI 3 solution; Passa.Core (C# bindings) + its xUnit tests
+│  ├─ windows/                   # Passa.App (WinUI 3), Passa.Windows (app logic), Passa.Core (C# bindings), tests
 │  ├─ apple/                     # Xcode project: macOS app, iOS app, share extension
 │  │  └─ PassaCore/              # Swift package wrapping the XCFramework + bindings
 │  └─ android/                   # Gradle project; :core module holds bindings + .so files

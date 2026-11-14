@@ -201,6 +201,9 @@ pub struct ThisDevice {
     /// The QUIC port, once started.
     pub port: Option<u16>,
     pub receiving: bool,
+    /// Where the built-in storage saves files. `None` with a platform
+    /// `StorageProvider`.
+    pub receive_folder: Option<String>,
 }
 
 impl From<pc::ThisDevice> for ThisDevice {
@@ -213,6 +216,9 @@ impl From<pc::ThisDevice> for ThisDevice {
             device_type: device.device_type.into(),
             port: device.port,
             receiving: device.receiving,
+            receive_folder: device
+                .receive_folder
+                .map(|p| p.to_string_lossy().into_owned()),
         }
     }
 }

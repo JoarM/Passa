@@ -50,7 +50,7 @@ jobs:
         run: cargo test -p passa-discovery --test discovery --locked -- --ignored
 
   csharp:
-    name: C# bindings (Windows)
+    name: Windows (bindings and app)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
@@ -82,6 +82,13 @@ jobs:
 
       - name: Binding tests
         run: dotnet test platforms/windows/Passa.Core.Tests
+
+      # The Windows app (Milestone 7): its logic, then the WinUI app itself.
+      - name: App logic tests
+        run: dotnet test platforms/windows/Passa.Windows.Tests
+
+      - name: Build the Windows app
+        run: dotnet build platforms/windows/Passa.App -p:Platform=x64
 
   kotlin:
     name: Kotlin bindings (Android)
