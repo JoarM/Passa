@@ -149,6 +149,15 @@ impl ReceiverSession {
         }
     }
 
+    /// The control stream or a file header carried something that couldn't
+    /// be decoded, e.g. a frame over the size limit (§5.1). Closes with
+    /// PROTOCOL_ERROR.
+    pub fn malformed_message(&mut self, reason: &str, _now: Instant) {
+        if !self.core.finished && !self.core.closed {
+            self.violation(reason);
+        }
+    }
+
     /// Answers the offer from `OfferReceived` (§6.3).
     pub fn respond(&mut self, decision: Decision, now: Instant) -> Result<(), UsageError> {
         if self.core.finished || self.core.closed {

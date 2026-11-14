@@ -121,6 +121,14 @@ impl SenderSession {
         }
     }
 
+    /// The control stream carried something that couldn't be decoded, e.g.
+    /// a frame over the size limit (§5.1). Closes with PROTOCOL_ERROR.
+    pub fn malformed_message(&mut self, reason: &str, _now: Instant) {
+        if !self.core.finished && !self.core.closed {
+            self.violation(reason);
+        }
+    }
+
     /// Reports that a file stream ended: all bytes were written and the
     /// stream finished (`Ok` with the BLAKE3 hash), or reading the file
     /// failed (`Err`). Calls for streams that were already stopped are

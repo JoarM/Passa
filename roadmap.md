@@ -45,17 +45,18 @@ All protocol rules that can be checked without a network (architecture.md §3.2)
 - [x] `ferry-identity`: Ed25519 key generation, self-signed certificate, fingerprint and its display formats (§2), and the `SecretStore` interface. Uses `ring` + `rcgen`; the key is stored as its 32-byte seed. Includes `MemorySecretStore` for tests and `FileSecretStore` (not secure) for `ferry-cli`.
 - [x] `ferry-storage`: the `StorageProvider` interface and `FsStorage` (architecture.md §3.4, §5.1): `.ferrypart` temporary files, atomic rename, ` (1)` names on conflict, fixing names Windows can't store, walking folders when sending, and free-space checks. The interface gained `create_directory` and `end_transfer`. Committing uses a hard link so it never replaces a file, with a check-and-rename fallback on FAT/exFAT.
 - [x] Tests for both on a temporary folder, including Windows-specific names and paths. The Windows name rules are tested on every OS; symlink, permission and non-Unicode tests run on macOS/Linux CI only.
-- [ ] Confirm the new tests pass on GitHub (macOS and Linux run tests that can't run on Windows).
+- [x] Confirm the new tests pass on GitHub (macOS and Linux run tests that can't run on Windows). Passed on commit `2e33ccf`.
 
 **Done when:** a device has a lasting identity, and received files are written safely with no partial files left behind.
 
 ### Milestone 3: Transport (`ferry-transport`)
 
-- [ ] `quinn` endpoint with mutual TLS 1.3 that accepts only Ed25519 certificates and passes the peer's fingerprint to the application (§2.3, §4.1).
-- [ ] Connection driver that runs the `ferry-protocol` sessions over the control stream.
-- [ ] File streams with BLAKE3 hashing and at most 4 files sent at once (§6.4).
-- [ ] Trying all of a device's addresses in parallel ("happy eyeballs"), the 5 s handshake timeout and the "UDP may be blocked" error (§4.2).
-- [ ] Integration tests that run two endpoints over loopback.
+- [x] `quinn` endpoint with mutual TLS 1.3 that accepts only Ed25519 certificates and passes the peer's fingerprint to the application (§2.3, §4.1). One dual-stack UDP socket both listens and connects; `ring` is the only crypto backend.
+- [x] Connection driver that runs the `ferry-protocol` sessions over the control stream. Sessions gained `malformed_message` for frames that can't be decoded.
+- [x] File streams with BLAKE3 hashing and at most 4 files sent at once (§6.4). The sender reports `SOURCE_CHANGED` if a file's size or modification time changes while it's read.
+- [x] Trying all of a device's addresses in parallel ("happy eyeballs"), the 5 s handshake timeout and the "UDP may be blocked" error (§4.2).
+- [x] Integration tests that run two endpoints over loopback: files and folders, more files than streams, decline, cancelling from either side, a missing or changed source, a write failure, verification codes, identity mismatch, an unreachable address, happy eyeballs and dual-stack listening.
+- [ ] Confirm the loopback tests pass on GitHub on all three OSes.
 
 **Done when:** two endpoints in one process can transfer files with verified hashes, and cancelling works from either side.
 
@@ -75,6 +76,7 @@ All protocol rules that can be checked without a network (architecture.md §3.2)
 - [ ] Trust store and settings (JSON, written atomically). Trusted devices' offers are accepted automatically; unknown devices' offers prompt the user; blocked devices are declined (§7.2).
 - [ ] Marking a device as trusted during a transfer, with verification codes (§7.3), and trusting through a QR code.
 - [ ] Rate limits and the one-prompt-per-sender rule (§11).
+- [ ] Check before connecting that an offer encodes to at most 16 MiB (§5.1), and tell the user to send fewer files. Today the driver closes the connection with `INTERNAL_ERROR`.
 - [ ] Delete `.ferrypart` files left behind by a crash or power loss: record open temporary files in the data folder and remove them on the next start (mission: no partial files left behind).
 - [ ] `ferry-cli` with `listen`, `send` and `devices` commands.
 - [ ] **Cross-machine test:** transfer large files and folders between Windows and macOS using `ferry-cli`, over Wi-Fi and Ethernet.
@@ -184,6 +186,10 @@ Plus the platform work from architecture.md §6:
   | Receiver linger before closing | 10 s | §6.5 |
   | Concurrent file streams | 4 | §6.4 |
   | Max control message size | 16 MiB | §5.1 |
+  | Max file header size (local limit) | 64 KiB | §5.2 |
+  | QUIC flow-control windows (stream / connection / send) | 8 MiB / 32 MiB / 32 MiB | architecture.md §3.5 |
+  | File read and write chunk size | 256 KiB | architecture.md §3.5 |
+  | Wait for queued control messages before closing | 1 s | architecture.md §3.5 |
   | Rate limit for unknown senders | 3 offers/min | §11 |
 
   Also check that the port and multicast group aren't already used by other common software.

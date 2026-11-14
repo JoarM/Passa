@@ -85,6 +85,14 @@ The network layer around the sans-IO sessions.
 - **File streams:** reads from or writes to the handles `StorageProvider` provides, computes BLAKE3 while copying, and limits sending to 4 files at once.
 - Happy-eyeballs connection attempts (§4.1) and the 5 s handshake timeout with its "blocked UDP" error (§4.2).
 
+How it fits together:
+
+- **`Endpoint`:** one dual-stack UDP socket that both accepts connections (to receive) and makes them (to send). It tries the default port 47470 and falls back to any free port.
+- **`spawn_sender` / `spawn_receiver`:** start a driver task for a connection and return a `TransferHandle`. The engine sends commands through the handle (answer the offer, cancel, verification) and gets `SessionEvent`s on a channel. Progress is a byte counter on the handle that the engine reads when it wants.
+- **Inside the driver:** only the driver task touches the session. Helper tasks read and write the control stream and copy each file's bytes; they report back over a channel. Storage calls run on tokio's blocking thread pool.
+- **Closing:** before closing the connection, the driver waits up to 1 s for queued control messages to reach the peer, so a `Cancel` isn't lost. Before deleting or committing a file, it waits for that file's writer task to end, so the file is closed.
+- **Flow control:** larger QUIC windows than the defaults (8 MiB per stream, 32 MiB per connection), to be measured in Milestone 11.
+
 Only this crate depends on QUIC. A TCP + TLS fallback (roadmap) would be a second driver over the same sessions.
 
 ### 3.6 `ferry-discovery`

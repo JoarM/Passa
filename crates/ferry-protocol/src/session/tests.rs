@@ -1685,3 +1685,27 @@ mod properties {
         }
     }
 }
+
+#[test]
+fn malformed_control_data_is_a_violation() {
+    let mut lone = LoneReceiver::receiving(vec![file(1, "a", 1)]);
+    lone.session
+        .file_stream_opened(&data_header(1), lone.now)
+        .unwrap();
+    lone.session.malformed_message("frame too large", lone.now);
+    lone.drain();
+    assert_eq!(lone.violation(), Some("frame too large"));
+    assert_eq!(lone.log.closed, Some(CloseCode::ProtocolError));
+    assert_eq!(lone.log.discarded, vec![1]);
+
+    let mut lone = LoneSender::accepted(vec![file(1, "a", 1)]);
+    lone.session.malformed_message("bad frame", lone.now);
+    lone.drain();
+    assert_eq!(lone.violation(), Some("bad frame"));
+    assert_eq!(lone.log.closed, Some(CloseCode::ProtocolError));
+    assert_eq!(lone.log.stopped, vec![(1, StreamCode::FileCancelled)]);
+
+    // Ignored once the session has finished.
+    lone.session.malformed_message("again", lone.now);
+    assert_eq!(lone.session.poll_action(), None);
+}

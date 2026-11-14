@@ -163,6 +163,7 @@ To keep a TCP + TLS fallback possible later, this protocol uses only ordered byt
 
 - The sender opens one unidirectional stream for each file.
 - Each stream begins with a length-prefixed `FileHeader` message, framed the same way as control messages, followed by the raw file bytes until the stream ends (FIN).
+- A `FileHeader` is small (under 100 bytes in v1). A receiver MAY reject a header larger than **64 KiB** with `PROTOCOL_ERROR`, so a peer can't make it buffer 16 MiB for every stream.
 - Directories and empty files are created from the `Offer` alone. They don't get a file stream.
 
 ---
