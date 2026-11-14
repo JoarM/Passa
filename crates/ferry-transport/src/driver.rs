@@ -316,9 +316,9 @@ impl IncomingFile {
 enum Internal {
     /// A decoded control message.
     Message(Envelope),
-    /// The control stream reader stopped: the stream ended, broke, or the
-    /// connection closed and every message that arrived before has been
-    /// passed on.
+    /// The control stream is done: its reader stopped (the stream ended,
+    /// broke, or the connection closed and every message that arrived before
+    /// has been passed on), or the receiver never got one.
     ControlEnded,
     /// The control stream or a file header couldn't be decoded.
     Malformed(String),
@@ -370,11 +370,11 @@ struct Driver {
     tasks: JoinSet<()>,
     outcome: Option<Outcome>,
     closed: bool,
-    /// The control stream reader is running.
-    reading_control: bool,
-    /// The connection closed while the reader was still passing on messages
-    /// that had already arrived. The session hears about it once the
-    /// reader is done.
+    /// The control stream is still being accepted (receiver) or read. Until
+    /// `ControlEnded`, messages that arrived before a close may still come.
+    control_pending: bool,
+    /// The connection closed while `control_pending`. The session hears
+    /// about it once every message that arrived before has been handled.
     lost_pending: bool,
 }
 
@@ -404,7 +404,7 @@ impl Driver {
             tasks: JoinSet::new(),
             outcome: None,
             closed: false,
-            reading_control: false,
+            control_pending: false,
             lost_pending: false,
         };
         let handle = HandleParts {
@@ -449,9 +449,10 @@ impl Driver {
                 () = sleep => self.session.handle_timeout(Instant::now()),
                 _ = connection.closed(), if !self.closed => {
                     self.closed = true;
-                    // quinn still delivers stream data that arrived before the
-                    // close. Let the reader finish passing it on first.
-                    if self.reading_control {
+                    // quinn still hands out streams and data that arrived before
+                    // the close. Let the control stream be accepted and read
+                    // to the end first.
+                    if self.control_pending {
                         self.lost_pending = true;
                     } else {
                         self.session.connection_lost(Instant::now());
@@ -475,12 +476,14 @@ impl Driver {
                 }
             },
             Side::Receiver { .. } => {
+                self.control_pending = true;
                 let connection = self.quinn().clone();
                 let tx = self.internal_tx.clone();
                 self.tasks.spawn(async move {
-                    if let Ok((send, recv)) = connection.accept_bi().await {
-                        let _ = tx.send(Internal::ControlStream(send, recv));
-                    }
+                    let _ = match connection.accept_bi().await {
+                        Ok((send, recv)) => tx.send(Internal::ControlStream(send, recv)),
+                        Err(_) => tx.send(Internal::ControlEnded),
+                    };
                 });
                 let connection = self.quinn().clone();
                 let tx = self.internal_tx.clone();
@@ -492,7 +495,7 @@ impl Driver {
     fn start_control(&mut self, send: SendStream, recv: RecvStream) {
         if let Some(writer_rx) = self.writer_rx.take() {
             self.tasks.spawn(control_writer(send, writer_rx));
-            self.reading_control = true;
+            self.control_pending = true;
             self.tasks
                 .spawn(control_reader(recv, self.internal_tx.clone()));
         }
@@ -533,7 +536,7 @@ impl Driver {
         match internal {
             Internal::Message(envelope) => self.session.handle_message(envelope, now),
             Internal::ControlEnded => {
-                self.reading_control = false;
+                self.control_pending = false;
                 if std::mem::take(&mut self.lost_pending) {
                     self.session.connection_lost(now);
                 }
