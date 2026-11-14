@@ -132,7 +132,7 @@ Then, in three parts:
 - [x] XCTest tests (`platforms/apple/PassaCore/Tests`): the same seven cases, run with `swift test` on macOS. Not run locally (no Mac): CI is their first run.
 - [x] The FFI type `FileHandle` is now `PlatformFile`, because `FileHandle` clashes with Foundation's in Swift and can't be qualified (the `PassaCore` module also has a `PassaCore` class).
 - [x] Build and test the bindings in CI: Kotlin on Linux (all three ABIs, unit tests and the AAR), Swift on macOS (the full XCFramework and `swift test`).
-- [ ] Confirm part 3 passes on GitHub.
+- [x] Confirm part 3 passes on GitHub. Passed on commit `62068b4`, including the first run of the Swift tests on macOS.
 
 **Decisions to confirm later.** Part 3 needed values the docs hadn't decided, so these are defaults. Each is repeated in the app milestone where it must be settled.
 
@@ -145,6 +145,8 @@ Then, in three parts:
 - Before any future UniFFI upgrade, check that a compatible `uniffi-bindgen-cs` release exists, and run the binding tests on all platforms. If `uniffi-bindgen-cs` stops being maintained, the fallback is csbindgen with a hand-written C interface for Windows only.
 
 **Done when:** each platform can load the library and transfer a file through generated bindings.
+
+**Status:** met for Windows (C#) and macOS (Swift). The Kotlin bindings are tested on a desktop JVM, and the Android and iOS libraries are built in CI but haven't run on a device or emulator yet. The first run on Android is the start of Milestone 9, and on iOS the start of Milestone 10.
 
 ### Milestones 7–10: Platform apps
 
@@ -181,6 +183,7 @@ Plus the platform work from architecture.md §6:
 
 #### Milestone 9: Android (Kotlin / Compose)
 
+- [ ] Run the binding tests on an Android emulator or device (Milestone 6 only ran them on a desktop JVM), as instrumented tests in CI.
 - [ ] Confirm the minimum Android version (API 26 for now; MediaStore pending entries need API 29) and replace the placeholder package `app.passa.core` before choosing the application ID (Milestone 6, "Decisions to confirm later").
 - [ ] App with the core features above.
 - [ ] `StorageProvider` using SAF for sending and MediaStore Downloads (pending entries) for receiving.
@@ -192,6 +195,7 @@ Plus the platform work from architecture.md §6:
 
 #### Milestone 10: iOS (SwiftUI)
 
+- [ ] Run the binding tests on the iOS simulator (Milestone 6 only built the iOS libraries), with `xcodebuild test` in CI.
 - [ ] Confirm the minimum iOS version (iOS 16 for now) and use the bundle ID prefix chosen in Milestone 8 (Milestone 6, "Decisions to confirm later").
 - [ ] App with the core features above. Receives only while in the foreground.
 - [ ] `StorageProvider` using security-scoped URLs for sending and the Documents folder for receiving (visible in the Files app).
