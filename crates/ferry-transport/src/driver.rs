@@ -316,6 +316,10 @@ impl IncomingFile {
 enum Internal {
     /// A decoded control message.
     Message(Envelope),
+    /// The control stream reader stopped: the stream ended, broke, or the
+    /// connection closed and every message that arrived before has been
+    /// passed on.
+    ControlEnded,
     /// The control stream or a file header couldn't be decoded.
     Malformed(String),
     /// Receiver: the sender opened the control stream.
@@ -366,6 +370,12 @@ struct Driver {
     tasks: JoinSet<()>,
     outcome: Option<Outcome>,
     closed: bool,
+    /// The control stream reader is running.
+    reading_control: bool,
+    /// The connection closed while the reader was still passing on messages
+    /// that had already arrived. The session hears about it once the
+    /// reader is done.
+    lost_pending: bool,
 }
 
 impl Driver {
@@ -394,6 +404,8 @@ impl Driver {
             tasks: JoinSet::new(),
             outcome: None,
             closed: false,
+            reading_control: false,
+            lost_pending: false,
         };
         let handle = HandleParts {
             commands: commands_tx,
@@ -426,6 +438,9 @@ impl Driver {
             };
             let connection = self.connection.connection.clone();
             tokio::select! {
+                // Messages first, so everything the peer sent before closing
+                // (e.g. a Cancel) is handled before the close.
+                biased;
                 Some(internal) = self.internal_rx.recv() => self.handle_internal(internal).await,
                 command = self.commands.recv(), if self.commands_open => match command {
                     Some(command) => self.handle_command(command),
@@ -434,7 +449,13 @@ impl Driver {
                 () = sleep => self.session.handle_timeout(Instant::now()),
                 _ = connection.closed(), if !self.closed => {
                     self.closed = true;
-                    self.session.connection_lost(Instant::now());
+                    // quinn still delivers stream data that arrived before the
+                    // close. Let the reader finish passing it on first.
+                    if self.reading_control {
+                        self.lost_pending = true;
+                    } else {
+                        self.session.connection_lost(Instant::now());
+                    }
                 }
             }
         }
@@ -471,6 +492,7 @@ impl Driver {
     fn start_control(&mut self, send: SendStream, recv: RecvStream) {
         if let Some(writer_rx) = self.writer_rx.take() {
             self.tasks.spawn(control_writer(send, writer_rx));
+            self.reading_control = true;
             self.tasks
                 .spawn(control_reader(recv, self.internal_tx.clone()));
         }
@@ -510,6 +532,12 @@ impl Driver {
         let now = Instant::now();
         match internal {
             Internal::Message(envelope) => self.session.handle_message(envelope, now),
+            Internal::ControlEnded => {
+                self.reading_control = false;
+                if std::mem::take(&mut self.lost_pending) {
+                    self.session.connection_lost(now);
+                }
+            }
             Internal::Malformed(reason) => self.session.malformed_message(&reason, now),
             Internal::ControlStream(send, recv) => self.start_control(send, recv),
             Internal::FileSent { entry_id, result } => {
@@ -808,7 +836,12 @@ async fn control_writer(mut send: SendStream, mut rx: mpsc::UnboundedReceiver<Wr
 }
 
 /// Reads and decodes control messages until the stream ends.
-async fn control_reader(mut recv: RecvStream, tx: mpsc::UnboundedSender<Internal>) {
+async fn control_reader(recv: RecvStream, tx: mpsc::UnboundedSender<Internal>) {
+    read_control(recv, &tx).await;
+    let _ = tx.send(Internal::ControlEnded);
+}
+
+async fn read_control(mut recv: RecvStream, tx: &mpsc::UnboundedSender<Internal>) {
     let mut decoder = FrameDecoder::new();
     let mut buffer = vec![0u8; 64 * 1024];
     while let Ok(Some(read)) = recv.read(&mut buffer).await {
@@ -1101,6 +1134,16 @@ mod tests {
 
     /// A peer that writes raw bytes on the control stream.
     async fn receiver_outcome_for_control_bytes(bytes: &[u8]) -> (Outcome, Option<CloseCode>) {
+        receiver_outcome(bytes, None).await
+    }
+
+    /// Writes `bytes` on the control stream as the sender. With `close`, waits
+    /// until QUIC confirms the peer received them, then closes at once,
+    /// before the peer's app has necessarily read them.
+    async fn receiver_outcome(
+        bytes: &[u8],
+        close: Option<CloseCode>,
+    ) -> (Outcome, Option<CloseCode>) {
         let receiver_identity = Identity::generate().unwrap();
         let receiver = Endpoint::bind(&receiver_identity, BindOptions::loopback()).unwrap();
         let sender =
@@ -1126,6 +1169,16 @@ mod tests {
             .unwrap();
         let (mut send, _recv) = connection.connection.open_bi().await.unwrap();
         send.write_all(bytes).await.unwrap();
+        if let Some(code) = close {
+            send.finish().unwrap();
+            let _ = send.stopped().await;
+            connection.close(code);
+            let outcome = tokio::time::timeout(Duration::from_secs(10), accepting)
+                .await
+                .unwrap()
+                .unwrap();
+            return (outcome, Some(code));
+        }
 
         let outcome = tokio::time::timeout(Duration::from_secs(10), accepting)
             .await
@@ -1135,6 +1188,41 @@ mod tests {
             .await
             .unwrap();
         (outcome, close)
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn messages_sent_just_before_closing_are_handled() {
+        // A sender that cancels right after Hello and closes immediately. The
+        // receiver must still see the Cancel, not just a lost connection.
+        use ferry_protocol::proto::{Cancel, Hello, envelope::Message};
+        let frame = |message| {
+            encode_frame(&Envelope {
+                message: Some(message),
+            })
+            .unwrap()
+        };
+        let mut bytes = frame(Message::Hello(Hello {
+            protocol_version: 0,
+            device_name: "s".into(),
+            device_type: DeviceType::Laptop as i32,
+            os: "test".into(),
+            app_version: "0".into(),
+            capabilities: vec![],
+        }));
+        bytes.extend(frame(Message::Cancel(Cancel {
+            transfer_id: vec![],
+            reason: CancelReason::User as i32,
+        })));
+        for _ in 0..20 {
+            let (outcome, _) = receiver_outcome(&bytes, Some(CloseCode::Cancelled)).await;
+            assert_eq!(
+                outcome,
+                Outcome::Cancelled {
+                    by: ferry_protocol::session::Side::Peer,
+                    reason: CancelReason::User
+                }
+            );
+        }
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
