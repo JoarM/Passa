@@ -17,6 +17,8 @@ pub enum Source {
     Udp,
     /// Reported by the platform, e.g. Bonjour on iOS.
     External,
+    /// Added by the user: a scanned QR code or a typed address.
+    Manual,
 }
 
 /// One report of a device from one source.

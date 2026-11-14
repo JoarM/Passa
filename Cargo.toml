@@ -14,6 +14,8 @@ publish = false
 # The planned dependency graph is in architecture.md §2.
 ferry-proto = { path = "crates/ferry-proto" }
 ferry-protocol = { path = "crates/ferry-protocol" }
+ferry-transport = { path = "crates/ferry-transport" }
+ferry-discovery = { path = "crates/ferry-discovery" }
 ferry-identity = { path = "crates/ferry-identity" }
 ferry-storage = { path = "crates/ferry-storage" }
 ferry-core = { path = "crates/ferry-core" }
@@ -52,6 +54,10 @@ mdns-sd = { version = "0.21.7", default-features = false, features = ["async"] }
 if-addrs = "0.15.0"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util", "net"] }
 blake3 = "1.8.7"
+
+# Settings and trust store files
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
 
 # Files
 # Free disk space (fs4::available_space) without unsafe code of our own.

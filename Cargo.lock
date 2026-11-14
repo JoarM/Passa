@@ -455,6 +455,20 @@ dependencies = [
 [[package]]
 name = "ferry-core"
 version = "0.1.0"
+dependencies = [
+ "ferry-discovery",
+ "ferry-identity",
+ "ferry-protocol",
+ "ferry-storage",
+ "ferry-transport",
+ "if-addrs",
+ "prost",
+ "ring",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
 
 [[package]]
 name = "ferry-discovery"

@@ -120,7 +120,8 @@ The engine that ties everything together. It has a plain Rust API and is used bo
 
 - **Owns a tokio runtime** (multi-threaded, 2 worker threads). Apps never see async code.
 - **Engine actor:** one task owns all state: device list, active transfers, trust store and settings. Commands arrive on a channel. Transfers run as child tasks that report back to the engine.
-- **Trust store and settings:** a JSON file in the app's data folder (`serde_json`), written atomically. These are small and hold no secrets: fingerprints, names, timestamps and settings.
+- **Trust store and settings:** `trust.json` and `settings.json` in the app's data folder (`serde_json`), written atomically. These are small and hold no secrets: fingerprints, names, timestamps and settings. A file that can't be read is moved aside (`.corrupt-<time>`) and reported, never silently dropped.
+- **Crash cleanup:** the built-in storage lists its open `.ferrypart` files in `partial-files` in the data folder, and deletes them on the next start.
 - **Rate limiting and prompt rules** (§11): at most one pending prompt per sender and 3 offers per minute from unknown devices.
 - **Event output:** an internal event stream that `ferry-ffi` forwards to the UI (§4.3).
 
@@ -170,9 +171,12 @@ impl FerryCore {
     // Devices
     pub fn devices(&self) -> Vec<Device>;      // snapshot, e.g. for restoring the UI
     pub fn this_device(&self) -> ThisDevice;   // name, fingerprint for display
+    pub fn trusted_devices(&self) -> Vec<TrustedDevice>; // trusted and blocked
     pub fn pairing_uri(&self) -> String;       // ferry:// URI for the QR code
-    pub fn connect_uri(&self, uri: String) -> Result<DeviceId, CoreError>;
-    pub fn connect_address(&self, address: String) -> Result<DeviceId, CoreError>;
+    // `trust`: the QR code was scanned in person, so trust without a code.
+    pub fn connect_uri(&self, uri: String, trust: bool) -> Result<DeviceId, CoreError>;
+    // Connects to learn the device's identity; it then arrives as DeviceFound.
+    pub fn connect_address(&self, address: String) -> Result<(), CoreError>;
 
     // Transfers
     pub fn send(&self, device: DeviceId, items: Vec<SendItem>) -> Result<TransferId, CoreError>;
@@ -180,7 +184,9 @@ impl FerryCore {
     pub fn cancel_transfer(&self, transfer: TransferId);
 
     // Trust
-    pub fn trust_device(&self, device: DeviceId);   // starts verification (§7.3) when needed
+    // Starts verification (§7.3) on a transfer with the device that the user can
+    // see. Without one: Err(NotConnected) (trusting outside a transfer is in the backlog).
+    pub fn trust_device(&self, device: DeviceId) -> Result<(), CoreError>;
     pub fn confirm_verification(&self, device: DeviceId, matched: bool);
     pub fn untrust_device(&self, device: DeviceId);
     pub fn block_device(&self, device: DeviceId);
@@ -227,9 +233,11 @@ pub enum Event {
 
     TransferProgress { transfer: TransferId, bytes_done: u64, bytes_total: u64, bytes_per_sec: u64 },
     FileFinished { transfer: TransferId, path: String, error: Option<FileErrorKind> },
-    TransferFinished { transfer: TransferId, outcome: TransferOutcome },
+    SendStarted { transfer: TransferId, device: DeviceId, file_count: u64, total_size: u64, skipped: Vec<String> },
+    TransferFinished { transfer: TransferId, direction: Direction, outcome: TransferOutcome },
 
-    VerificationCode { device: DeviceId, code: String },  // show both devices' codes
+    VerificationCode { device: DeviceId, code: String, requested_by_peer: bool },
+    VerificationFinished { device: DeviceId, matched: bool },  // stop showing the code
     TrustChanged { device: DeviceId, state: TrustState },
 
     Error { error: CoreError },                // e.g. port in use, UDP blocked

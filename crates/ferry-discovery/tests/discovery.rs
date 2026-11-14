@@ -290,3 +290,33 @@ async fn udp_multicast_finds_each_other() {
     alpha.stop().await;
     bravo.stop().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn manual_peers_are_separate_from_platform_peers() {
+    let (tx, mut events) = mpsc::unbounded_channel();
+    let discovery =
+        Discovery::start(DiscoveryConfig::external_only(local(1, "Me", 1)), tx).unwrap();
+    let other = Fingerprint::from_bytes([8; 32]);
+    let peer = ExternalPeer {
+        device_id: other,
+        name: "Typed".into(),
+        device_type: DeviceType::Unspecified,
+        addresses: vec!["10.0.0.8:47470".parse().unwrap()],
+    };
+    discovery.add_manual_peer(peer.clone());
+    let PeerChange::Found(found) = events.recv().await.unwrap() else {
+        panic!("expected Found");
+    };
+    assert_eq!(found.sources, [Source::Manual]);
+    // The platform removing its own report doesn't remove a manual one.
+    discovery.report_peer(peer);
+    events.recv().await.unwrap();
+    discovery.remove_peer(other);
+    let PeerChange::Updated(updated) = events.recv().await.unwrap() else {
+        panic!("expected Updated");
+    };
+    assert_eq!(updated.sources, [Source::Manual]);
+    discovery.remove_manual_peer(other);
+    assert_eq!(events.recv().await.unwrap(), PeerChange::Lost(other));
+    discovery.stop().await;
+}

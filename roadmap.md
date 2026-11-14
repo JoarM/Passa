@@ -68,18 +68,20 @@ All protocol rules that can be checked without a network (architecture.md §3.2)
 - [x] Peer table that merges sources by device ID and expires stale devices.
 - [x] Creating and parsing the `ferry://` pairing URI used in QR codes, and manual address entry (§3.3), including host names resolved by the system.
 - [x] Tests: unit tests for the sans-IO parts, UDP discovery between two instances over loopback, and real mDNS and multicast tests. The real-network tests pass on Windows; CI runs them for information only, because CI machines may not support multicast.
-- [ ] Confirm the tests pass on GitHub, and check what the informational multicast step reports on each OS.
+- [x] Confirm the tests pass on GitHub. Passed on commit `db3e3a0`, after fixing a race on Linux where a `Cancel` sent just before closing was reported as a lost connection. The informational real mDNS and multicast tests also passed on all three OSes.
 
 **Done when:** devices on the same network find each other through mDNS, and through the UDP fallback when mDNS is blocked.
 
 ### Milestone 5: Engine and CLI
 
-- [ ] `ferry-core` engine (architecture.md §3.7): tokio runtime, engine task, device list, transfer registry and the command/event API.
-- [ ] Trust store and settings (JSON, written atomically). Trusted devices' offers are accepted automatically; unknown devices' offers prompt the user; blocked devices are declined (§7.2).
-- [ ] Marking a device as trusted during a transfer, with verification codes (§7.3), and trusting through a QR code.
-- [ ] Rate limits and the one-prompt-per-sender rule (§11).
-- [ ] Check before connecting that an offer encodes to at most 16 MiB (§5.1), and tell the user to send fewer files. Today the driver closes the connection with `INTERNAL_ERROR`.
-- [ ] Delete `.ferrypart` files left behind by a crash or power loss: record open temporary files in the data folder and remove them on the next start (mission: no partial files left behind).
+- [x] `ferry-core` engine (architecture.md §3.7): tokio runtime, engine task, device list, transfer registry and the command/event API.
+- [x] Trust store and settings (JSON, written atomically). Trusted devices' offers are accepted automatically; unknown devices' offers prompt the user; blocked devices are declined (§7.2).
+- [x] Marking a device as trusted during a transfer, with verification codes (§7.3), and trusting through a QR code.
+- [x] Rate limits and the one-prompt-per-sender rule (§11).
+- [x] Check before connecting that an offer encodes to at most 16 MiB (§5.1), and tell the user to send fewer files (`TransferError::OfferTooLarge`).
+- [x] Delete `.ferrypart` files left behind by a crash or power loss: record open temporary files in the data folder and remove them on the next start (mission: no partial files left behind).
+- [x] Integration tests with two engines in one process: accept, decline, verified trust and auto-accept (also after a restart), blocking, one prompt per sender and the rate limit, receiving turned off, cancelling during the prompt, QR pairing, saved device name, and a full disk.
+- [ ] Confirm part 1 passes on GitHub.
 - [ ] `ferry-cli` with `listen`, `send` and `devices` commands.
 - [ ] **Cross-machine test:** transfer large files and folders between Windows and macOS using `ferry-cli`, over Wi-Fi and Ethernet.
 
@@ -112,6 +114,7 @@ Then:
   - [ ] Confirm which UniFFI features `uniffi-bindgen-cs` supports, and avoid any it doesn't (likely async functions, which the API already avoids).
   - Before any future UniFFI upgrade, check that a compatible `uniffi-bindgen-cs` release exists, and run the binding tests on all platforms. If `uniffi-bindgen-cs` stops being maintained, the fallback is csbindgen with a hand-written C interface for Windows only.
 - [ ] Open `FileHandle::Fd` (Android) as a Rust `File`. This needs `OwnedFd::from_raw_fd`, the workspace's first `unsafe` block, so keep it small, in one place, with a comment on why it's sound.
+- [ ] Open `SendItem::Handle` sources when each file's turn comes, not all at once when the offer is built (today `ferry-core` opens them all up front, which would hold thousands of file descriptors open on Android).
 - [ ] Binding tests on each platform (xUnit, XCTest, JUnit) that run a basic transfer against a `ferry-cli` peer.
 - [ ] Build the bindings in CI.
 

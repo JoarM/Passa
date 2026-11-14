@@ -32,6 +32,9 @@ pub struct FsStorage {
     root: PathBuf,
     rules: NameRules,
     state: Mutex<State>,
+    /// Lists the temporary files that exist, so they can be deleted after a
+    /// crash. See [`with_journal`](Self::with_journal).
+    journal: Option<PathBuf>,
 }
 
 #[derive(Debug, Default)]
@@ -69,6 +72,57 @@ impl FsStorage {
             root: root.into(),
             rules,
             state: Mutex::new(State::default()),
+            journal: None,
+        }
+    }
+
+    /// Keeps a list of the temporary files that exist in `journal`, a file in
+    /// the app's data folder. If the app crashes or the power fails during a
+    /// transfer, [`recover_journal`](Self::recover_journal) deletes them on the
+    /// next start, so no partial files are left behind.
+    pub fn with_journal(mut self, journal: impl Into<PathBuf>) -> Self {
+        self.journal = Some(journal.into());
+        self
+    }
+
+    /// Deletes the temporary files listed in `journal` by an earlier run, then
+    /// the journal itself. Call it before creating the `FsStorage` that uses
+    /// the journal. Returns how many files were deleted.
+    ///
+    /// Only files ending in `.ferrypart` are deleted, so a damaged journal
+    /// can't remove anything else.
+    pub fn recover_journal(journal: &Path) -> usize {
+        let Ok(contents) = fs::read_to_string(journal) else {
+            return 0;
+        };
+        let suffix = format!(".{PARTIAL_FILE_EXTENSION}");
+        let deleted = contents
+            .lines()
+            .filter(|line| line.ends_with(&suffix))
+            .filter(|line| fs::remove_file(line).is_ok())
+            .count();
+        let _ = fs::remove_file(journal);
+        deleted
+    }
+
+    /// Rewrites the journal from the current outputs. Errors are ignored: the
+    /// journal only helps clean up after a crash.
+    fn write_journal(&self, state: &State) {
+        let Some(journal) = &self.journal else {
+            return;
+        };
+        if state.outputs.is_empty() {
+            let _ = fs::remove_file(journal);
+            return;
+        }
+        let mut contents = String::new();
+        for output in state.outputs.values() {
+            contents.push_str(&output.temp.to_string_lossy());
+            contents.push('\n');
+        }
+        let tmp = journal.with_extension("tmp");
+        if fs::write(&tmp, contents).is_ok() {
+            let _ = fs::rename(&tmp, journal);
         }
     }
 
@@ -209,6 +263,7 @@ impl StorageProvider for FsStorage {
                 name,
             },
         );
+        self.write_journal(&state);
         Ok(OutputFile {
             output_id,
             handle: FileHandle::Path(temp),
@@ -236,12 +291,15 @@ impl StorageProvider for FsStorage {
 
         let final_path = place_without_overwrite(&output.temp, &output.dir, &output.name)?;
         state.outputs.remove(output_id);
+        self.write_journal(&state);
         Ok(final_path.to_string_lossy().into_owned())
     }
 
     fn discard_output(&self, output_id: &str) {
-        if let Some(output) = self.state().outputs.remove(output_id) {
+        let mut state = self.state();
+        if let Some(output) = state.outputs.remove(output_id) {
             let _ = fs::remove_file(output.temp);
+            self.write_journal(&state);
         }
     }
 
@@ -259,6 +317,7 @@ impl StorageProvider for FsStorage {
                 let _ = fs::remove_file(output.temp);
             }
         }
+        self.write_journal(&state);
     }
 
     fn free_space(&self) -> Option<u64> {

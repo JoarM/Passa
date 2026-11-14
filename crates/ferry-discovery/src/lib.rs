@@ -122,8 +122,8 @@ pub(crate) enum SourceEvent {
 }
 
 enum Command {
-    ReportPeer(ExternalPeer),
-    RemovePeer(Fingerprint),
+    ReportPeer(ExternalPeer, Source),
+    RemovePeer(Fingerprint, Source),
     NetworkChanged,
     SetLocal(LocalDevice),
     SetAdvertising(bool),
@@ -184,12 +184,30 @@ impl Discovery {
 
     /// Adds or updates a device the platform found.
     pub fn report_peer(&self, peer: ExternalPeer) {
-        let _ = self.commands.send(Command::ReportPeer(peer));
+        let _ = self
+            .commands
+            .send(Command::ReportPeer(peer, Source::External));
+    }
+
+    /// Adds a device the user added by hand (QR code or typed address). It
+    /// stays until [`remove_manual_peer`](Self::remove_manual_peer).
+    pub fn add_manual_peer(&self, peer: ExternalPeer) {
+        let _ = self
+            .commands
+            .send(Command::ReportPeer(peer, Source::Manual));
+    }
+
+    pub fn remove_manual_peer(&self, device_id: Fingerprint) {
+        let _ = self
+            .commands
+            .send(Command::RemovePeer(device_id, Source::Manual));
     }
 
     /// The platform no longer sees a device it reported.
     pub fn remove_peer(&self, device_id: Fingerprint) {
-        let _ = self.commands.send(Command::RemovePeer(device_id));
+        let _ = self
+            .commands
+            .send(Command::RemovePeer(device_id, Source::External));
     }
 
     /// The network changed: look again and re-announce.
@@ -278,19 +296,19 @@ impl Worker {
 
     fn handle(&mut self, command: Command) {
         match command {
-            Command::ReportPeer(peer) => {
+            Command::ReportPeer(peer, source) => {
                 let change = self.table.seen(Sighting {
                     device_id: peer.device_id,
                     name: peer.name,
                     device_type: peer.device_type,
                     addresses: peer.addresses,
-                    source: Source::External,
+                    source,
                     expires: None,
                 });
                 self.emit(change);
             }
-            Command::RemovePeer(device_id) => {
-                let change = self.table.gone(&device_id, Source::External);
+            Command::RemovePeer(device_id, source) => {
+                let change = self.table.gone(&device_id, source);
                 self.emit(change);
             }
             Command::NetworkChanged => {
