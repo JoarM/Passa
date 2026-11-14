@@ -668,11 +668,10 @@ impl Engine {
             return;
         };
 
-        let storage = self.storage.clone();
         let internal = self.internal_tx.clone();
         transfer.prep = Some(tokio::spawn(async move {
             let result = async {
-                let built = tokio::task::spawn_blocking(move || build_offer(id, &items, &*storage))
+                let built = tokio::task::spawn_blocking(move || build_offer(id, &items))
                     .await
                     .map_err(|e| TransferError::Storage(e.to_string()))??;
                 let connection = endpoint
@@ -849,7 +848,15 @@ impl Engine {
             total_size: built.total_size(),
             skipped: built.skipped.clone(),
         };
-        match spawn_sender(connection, local_info, fingerprint, built.request, events) {
+        let storage = self.storage.clone();
+        match spawn_sender(
+            connection,
+            local_info,
+            fingerprint,
+            built.request,
+            storage,
+            events,
+        ) {
             Ok(handle) => {
                 transfer.handle = Some(handle);
                 self.emit(event);

@@ -18,7 +18,7 @@ mod tls;
 use std::fmt;
 use std::io;
 
-pub use driver::{SendRequest, TransferHandle, spawn_receiver, spawn_sender};
+pub use driver::{SendRequest, Source, TransferHandle, spawn_receiver, spawn_sender};
 pub use endpoint::{BindOptions, ConnectError, Endpoint, Incoming, PeerConnection};
 pub use tls::peer_fingerprint;
 

@@ -19,7 +19,8 @@ use passa_storage::{
     FileHandle, FsStorage, OutputFile, SourceKind, StorageError, StorageProvider, walk_paths,
 };
 use passa_transport::{
-    BindOptions, ConnectError, Endpoint, SendRequest, TransferHandle, spawn_receiver, spawn_sender,
+    BindOptions, ConnectError, Endpoint, SendRequest, Source, TransferHandle, spawn_receiver,
+    spawn_sender,
 };
 use tokio::sync::mpsc;
 
@@ -79,7 +80,7 @@ fn request(paths: &[PathBuf]) -> SendRequest {
             SourceKind::Directory => EntryKind::Directory,
         };
         if item.kind == SourceKind::File {
-            sources.insert(entry_id, FileHandle::Path(item.source.clone()));
+            sources.insert(entry_id, Source::Path(item.source.clone()));
         }
         entries.push(Entry {
             entry_id,
@@ -231,8 +232,17 @@ async fn transfer(
         .unwrap();
     assert_eq!(connection.peer_fingerprint(), receiver.fingerprint());
     let (tx, rx) = mpsc::unbounded_channel();
-    let handle =
-        spawn_sender(connection, sender.info(), sender.fingerprint(), request, tx).unwrap();
+    // Only path sources are sent here, so the sender's storage is never used.
+    let unused: Arc<dyn StorageProvider> = Arc::new(FsStorage::new(std::env::temp_dir()));
+    let handle = spawn_sender(
+        connection,
+        sender.info(),
+        sender.fingerprint(),
+        request,
+        unused,
+        tx,
+    )
+    .unwrap();
 
     tokio::time::timeout(TEST_TIMEOUT, async {
         let sent = drive(handle, rx, on_sender).await;

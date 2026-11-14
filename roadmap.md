@@ -105,19 +105,32 @@ Before starting:
 
   The GitHub repository is still `JoarM/Ferry`; renaming it is optional, since GitHub redirects the old URL.
 
-Then:
+Then, in three parts:
 
-- [ ] The full FFI API from architecture.md §4: `PassaCore`, commands, `SendItem`, events, and the `EventListener`, `StorageProvider` and `SecretStore` interfaces.
-- [ ] Build scripts: `.dll` plus C# bindings via `uniffi-bindgen-cs`; XCFramework plus a Swift package; `cargo-ndk` `.so` files plus a Kotlin library module.
-- [ ] **Manage the UniFFI version.** `uniffi-bindgen-cs` lags behind new UniFFI releases, so the workspace pins `uniffi` to a version it supports (architecture.md §9).
-  - [x] Pin the exact `uniffi` version (`=0.32.0`) in the workspace `Cargo.toml`, with a comment explaining why.
-  - [ ] Pin the `uniffi-bindgen-cs` version (`v0.12.0+v0.32.0`) in the build scripts.
-  - [ ] Confirm which UniFFI features `uniffi-bindgen-cs` supports, and avoid any it doesn't (likely async functions, which the API already avoids).
-  - Before any future UniFFI upgrade, check that a compatible `uniffi-bindgen-cs` release exists, and run the binding tests on all platforms. If `uniffi-bindgen-cs` stops being maintained, the fallback is csbindgen with a hand-written C interface for Windows only.
-- [ ] Open `FileHandle::Fd` (Android) as a Rust `File`. This needs `OwnedFd::from_raw_fd`, the workspace's first `unsafe` block, so keep it small, in one place, with a comment on why it's sound.
-- [ ] Open `SendItem::Handle` sources when each file's turn comes, not all at once when the offer is built (today `passa-core` opens them all up front, which would hold thousands of file descriptors open on Android).
-- [ ] Binding tests on each platform (xUnit, XCTest, JUnit) that run a basic transfer against a `passa-cli` peer.
-- [ ] Build the bindings in CI.
+**Part 1: the Rust FFI surface**
+
+- [x] The full FFI API from architecture.md §4: `PassaCore` (with `new` for the built-in storage and `with_storage` for a platform one), commands, `SendItem`, events, and the `EventListener`, `StorageProvider` and `SecretStore` interfaces. IDs cross the FFI as strings. Tested in Rust through the FFI types and interfaces (`crates/passa-ffi/tests/ffi.rs`), including sending `Handle` items and receiving through a platform `StorageProvider`. UniFFI's Kotlin, Swift and Python generators accept the API.
+- [x] Open `FileHandle::Fd` (Android) as a Rust `File`: `FileHandle::open_read`/`open_write` in `passa-storage`, the workspace's only `unsafe` block, with the soundness argument next to it. `FileHandle` is no longer `Clone`, so a descriptor can't be opened (and closed) twice. Tested on Unix in CI.
+- [x] Open `SendItem::Handle` sources when each file's turn comes, not all at once when the offer is built. The driver opens each source on the blocking pool and calls `release_source` exactly once after each successful `open_source`, even if the transfer is aborted mid-file.
+- [x] Confirm which UniFFI features `uniffi-bindgen-cs` supports (from its changelog; it has no feature matrix): foreign traits, enums with data, error enums with fields and async are supported. Unconfirmed: error types as record or enum fields, and `Option<Arc<dyn Trait>>` arguments. The API avoids both (`Event::Error` carries an `ErrorKind` and a message; two constructors instead of an optional storage argument).
+- [ ] Confirm part 1 passes on GitHub.
+
+**Part 2: C# (Windows)**
+
+- [ ] Build script: `passa_ffi.dll` plus C# bindings via `uniffi-bindgen-cs`, pinned to `v0.12.0+v0.32.0`. The generated code needs .NET 8 with `AllowUnsafeBlocks`.
+- [ ] xUnit tests that load the library and transfer a file against a `passa-cli` peer, with C# implementations of the platform interfaces.
+- [ ] Build and test the C# bindings in CI.
+
+**Part 3: Swift and Kotlin**
+
+- [ ] Build scripts: XCFramework plus a Swift package; `cargo-ndk` `.so` files plus a Kotlin library module.
+- [ ] XCTest and JUnit tests that transfer a file against a `passa-cli` peer. JUnit can run on the JVM against a host build of the library, which needs no emulator in CI.
+- [ ] Build and test the bindings in CI.
+
+**UniFFI version:** `uniffi-bindgen-cs` lags behind new UniFFI releases, so the workspace pins `uniffi` to a version it supports (architecture.md §9).
+
+- [x] Pin the exact `uniffi` version (`=0.32.0`) in the workspace `Cargo.toml`, with a comment explaining why.
+- Before any future UniFFI upgrade, check that a compatible `uniffi-bindgen-cs` release exists, and run the binding tests on all platforms. If `uniffi-bindgen-cs` stops being maintained, the fallback is csbindgen with a hand-written C interface for Windows only.
 
 **Done when:** each platform can load the library and transfer a file through generated bindings.
 

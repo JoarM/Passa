@@ -497,117 +497,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
-name = "passa-cli"
-version = "0.1.0"
-dependencies = [
- "clap",
- "passa-core",
- "passa-identity",
- "tempfile",
-]
-
-[[package]]
-name = "passa-core"
-version = "0.1.0"
-dependencies = [
- "passa-discovery",
- "passa-identity",
- "passa-protocol",
- "passa-storage",
- "passa-transport",
- "if-addrs",
- "prost",
- "ring",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "passa-discovery"
-version = "0.1.0"
-dependencies = [
- "passa-identity",
- "passa-protocol",
- "if-addrs",
- "mdns-sd",
- "proptest",
- "prost",
- "socket2",
- "tokio",
-]
-
-[[package]]
-name = "passa-ffi"
-version = "0.1.0"
-dependencies = [
- "passa-core",
- "uniffi",
-]
-
-[[package]]
-name = "passa-identity"
-version = "0.1.0"
-dependencies = [
- "data-encoding",
- "rcgen",
- "ring",
- "sha2",
- "tempfile",
- "time",
- "zeroize",
-]
-
-[[package]]
-name = "passa-proto"
-version = "0.1.0"
-dependencies = [
- "prost",
- "prost-build",
- "protox",
-]
-
-[[package]]
-name = "passa-protocol"
-version = "0.1.0"
-dependencies = [
- "passa-proto",
- "proptest",
- "prost",
- "sha2",
- "unicode-normalization",
-]
-
-[[package]]
-name = "passa-storage"
-version = "0.1.0"
-dependencies = [
- "passa-protocol",
- "fs4",
- "proptest",
- "tempfile",
- "unicode-normalization",
-]
-
-[[package]]
-name = "passa-transport"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "passa-identity",
- "passa-protocol",
- "passa-storage",
- "quinn",
- "rcgen",
- "rustls",
- "rustls-webpki",
- "socket2",
- "tempfile",
- "tokio",
-]
-
-[[package]]
 name = "find-msvc-tools"
 version = "0.1.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1020,6 +909,120 @@ name = "once_cell_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
+
+[[package]]
+name = "passa-cli"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "passa-core",
+ "passa-identity",
+ "tempfile",
+]
+
+[[package]]
+name = "passa-core"
+version = "0.1.0"
+dependencies = [
+ "if-addrs",
+ "passa-discovery",
+ "passa-identity",
+ "passa-protocol",
+ "passa-storage",
+ "passa-transport",
+ "prost",
+ "ring",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "passa-discovery"
+version = "0.1.0"
+dependencies = [
+ "if-addrs",
+ "mdns-sd",
+ "passa-identity",
+ "passa-protocol",
+ "proptest",
+ "prost",
+ "socket2",
+ "tokio",
+]
+
+[[package]]
+name = "passa-ffi"
+version = "0.1.0"
+dependencies = [
+ "passa-core",
+ "passa-identity",
+ "passa-storage",
+ "tempfile",
+ "uniffi",
+]
+
+[[package]]
+name = "passa-identity"
+version = "0.1.0"
+dependencies = [
+ "data-encoding",
+ "rcgen",
+ "ring",
+ "sha2",
+ "tempfile",
+ "time",
+ "zeroize",
+]
+
+[[package]]
+name = "passa-proto"
+version = "0.1.0"
+dependencies = [
+ "prost",
+ "prost-build",
+ "protox",
+]
+
+[[package]]
+name = "passa-protocol"
+version = "0.1.0"
+dependencies = [
+ "passa-proto",
+ "proptest",
+ "prost",
+ "sha2",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "passa-storage"
+version = "0.1.0"
+dependencies = [
+ "fs4",
+ "passa-protocol",
+ "proptest",
+ "tempfile",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "passa-transport"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "passa-identity",
+ "passa-protocol",
+ "passa-storage",
+ "quinn",
+ "rcgen",
+ "rustls",
+ "rustls-webpki",
+ "socket2",
+ "tempfile",
+ "tokio",
+]
 
 [[package]]
 name = "percent-encoding"

@@ -26,7 +26,12 @@ cli = ["uniffi/cli"]
 
 [dependencies]
 passa-core.workspace = true
+passa-identity.workspace = true
+passa-storage.workspace = true
 uniffi.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 # Not using workspace lints: the code UniFFI generates needs `unsafe`.
 [lints.clippy]

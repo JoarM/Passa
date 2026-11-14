@@ -45,7 +45,17 @@ const FLUSH_TIMEOUT: Duration = Duration::from_secs(1);
 pub struct SendRequest {
     pub offer: Offer,
     /// Source of each file entry with data, by `entry_id`.
-    pub sources: HashMap<u32, FileHandle>,
+    pub sources: HashMap<u32, Source>,
+}
+
+/// Where a file to send is read from. Opened only when the file's turn
+/// comes, so a large folder doesn't hold thousands of files open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Source {
+    Path(std::path::PathBuf),
+    /// A `source_id` for [`StorageProvider::open_source`]. It's released
+    /// with `release_source` once the file is sent or has failed.
+    Platform(String),
 }
 
 /// Something the engine asks a running transfer to do.
@@ -113,6 +123,7 @@ pub fn spawn_sender(
     local: LocalInfo,
     local_fingerprint: Fingerprint,
     request: SendRequest,
+    storage: Arc<dyn StorageProvider>,
     events: mpsc::UnboundedSender<SessionEvent>,
 ) -> Result<TransferHandle, OfferError> {
     let config = session_config(&connection, local, local_fingerprint);
@@ -123,6 +134,7 @@ pub fn spawn_sender(
         events,
         Side::Sender {
             sources: request.sources,
+            storage,
             stops: HashMap::new(),
         },
     );
@@ -278,7 +290,9 @@ impl Session {
 /// State only one side needs.
 enum Side {
     Sender {
-        sources: HashMap<u32, FileHandle>,
+        sources: HashMap<u32, Source>,
+        /// Opens platform sources.
+        storage: Arc<dyn StorageProvider>,
         /// Stop signals for running file streams.
         stops: HashMap<u32, oneshot::Sender<StreamCode>>,
     },
@@ -633,7 +647,12 @@ impl Driver {
         let Some(size) = self.session.entry(entry_id).map(|e| e.size) else {
             return;
         };
-        let Side::Sender { sources, stops } = &mut self.side else {
+        let Side::Sender {
+            sources,
+            storage,
+            stops,
+        } = &mut self.side
+        else {
             return;
         };
         let (stop_tx, stop_rx) = oneshot::channel();
@@ -642,6 +661,7 @@ impl Driver {
             connection: self.connection.connection.clone(),
             header,
             source: sources.get(&entry_id).cloned(),
+            storage: storage.clone(),
             size,
             progress: self.progress.clone(),
         };
@@ -709,34 +729,22 @@ impl Driver {
             stop: None,
             task: None,
         };
-        match output.handle {
-            FileHandle::Path(path) => {
-                let (stop_tx, stop_rx) = oneshot::channel();
-                let writer = FileWriter {
-                    stream,
-                    path,
-                    size: entry.size,
-                    leftover,
-                    progress: self.progress.clone(),
-                };
-                let tx = self.internal_tx.clone();
-                file.stop = Some(stop_tx);
-                file.task = Some(tokio::spawn(async move {
-                    if let Some(result) = writer.receive(stop_rx).await {
-                        let _ = tx.send(Internal::FileReceived { entry_id, result });
-                    }
-                }));
-                files.insert(entry_id, file);
+        let (stop_tx, stop_rx) = oneshot::channel();
+        let writer = FileWriter {
+            stream,
+            handle: output.handle,
+            size: entry.size,
+            leftover,
+            progress: self.progress.clone(),
+        };
+        let tx = self.internal_tx.clone();
+        file.stop = Some(stop_tx);
+        file.task = Some(tokio::spawn(async move {
+            if let Some(result) = writer.receive(stop_rx).await {
+                let _ = tx.send(Internal::FileReceived { entry_id, result });
             }
-            FileHandle::Fd(_) => {
-                // Raw file descriptors (Android) are opened in Milestone 6.
-                let _ = stream.stop(stream_code(StreamCode::WriteFailed));
-                files.insert(entry_id, file);
-                if let Session::Receiver(session) = &mut self.session {
-                    session.file_failed(entry_id, FileFailure::WriteFailed, now);
-                }
-            }
-        }
+        }));
+        files.insert(entry_id, file);
     }
 
     async fn create_entry(&mut self, entry_id: u32) {
@@ -753,6 +761,8 @@ impl Driver {
             Kind::Directory => storage.create_directory(&transfer_id, &entry.path),
             Kind::File => {
                 let output = storage.create_output(&transfer_id, &entry.path, 0)?;
+                // Nothing to write; an Android descriptor must still be closed.
+                output.handle.close();
                 storage
                     .commit_output(&output.output_id, entry.modified_unix_ms)
                     .inspect_err(|_| storage.discard_output(&output.output_id))
@@ -918,30 +928,77 @@ async fn read_file_header(mut stream: RecvStream, tx: mpsc::UnboundedSender<Inte
     }
 }
 
+/// Releases a platform source when dropped, on the blocking thread pool
+/// (architecture.md §5: platform code never runs on an async worker).
+struct ReleaseSource {
+    storage: Arc<dyn StorageProvider>,
+    source_id: String,
+}
+
+impl Drop for ReleaseSource {
+    fn drop(&mut self) {
+        let storage = self.storage.clone();
+        let id = std::mem::take(&mut self.source_id);
+        match tokio::runtime::Handle::try_current() {
+            Ok(runtime) => {
+                runtime.spawn_blocking(move || storage.release_source(&id));
+            }
+            Err(_) => storage.release_source(&id),
+        }
+    }
+}
+
 /// Sender: one file stream.
 struct OutgoingFile {
     connection: quinn::Connection,
     header: FileHeader,
-    source: Option<FileHandle>,
+    source: Option<Source>,
+    storage: Arc<dyn StorageProvider>,
     size: u64,
     progress: Arc<AtomicU64>,
 }
 
 impl OutgoingFile {
-    /// Sends the file. Returns the result for the session, or `None` if the
-    /// stream was stopped or the connection lost.
+    /// Opens the source, sends the file and releases a platform source.
+    /// Returns the result for the session, or `None` if the stream was
+    /// stopped or the connection lost.
     async fn send(
-        self,
-        mut stop: oneshot::Receiver<StreamCode>,
+        mut self,
+        stop: oneshot::Receiver<StreamCode>,
     ) -> Option<Result<[u8; 32], FileFailure>> {
-        let path = match &self.source {
-            Some(FileHandle::Path(path)) => path.clone(),
-            // No source, or a raw file descriptor (Android, Milestone 6).
-            _ => return Some(Err(FileFailure::ReadFailed)),
-        };
-        let Ok(mut file) = tokio::fs::File::open(&path).await else {
+        let Some(source) = self.source.take() else {
             return Some(Err(FileFailure::ReadFailed));
         };
+        let storage = self.storage.clone();
+        // The file, and the platform source to release: each successful
+        // `open_source` is released exactly once.
+        let opened = tokio::task::spawn_blocking(move || match source {
+            Source::Path(path) => (FileHandle::Path(path).open_read().ok(), None),
+            Source::Platform(id) => match storage.open_source(&id) {
+                // Opened even if unusable, so a descriptor is always closed.
+                Ok(handle) => (handle.open_read().ok(), Some(id)),
+                Err(_) => (None, None),
+            },
+        })
+        .await;
+        let (file, release) = opened.unwrap_or((None, None));
+        // Also runs if the transfer ends and this task is aborted mid-file.
+        let _release = release.map(|id| ReleaseSource {
+            storage: self.storage.clone(),
+            source_id: id,
+        });
+
+        match file {
+            Some(file) => self.send_from(tokio::fs::File::from_std(file), stop).await,
+            None => Some(Err(FileFailure::ReadFailed)),
+        }
+    }
+
+    async fn send_from(
+        &self,
+        mut file: tokio::fs::File,
+        mut stop: oneshot::Receiver<StreamCode>,
+    ) -> Option<Result<[u8; 32], FileFailure>> {
         let Ok(before) = file.metadata().await else {
             return Some(Err(FileFailure::ReadFailed));
         };
@@ -1028,7 +1085,8 @@ fn changed(before: &std::fs::Metadata, after: Option<&std::fs::Metadata>) -> boo
 /// Receiver: writes one file stream to its temporary file.
 struct FileWriter {
     stream: RecvStream,
-    path: std::path::PathBuf,
+    /// Taken when the writer starts.
+    handle: FileHandle,
     size: u64,
     leftover: Vec<u8>,
     progress: Arc<AtomicU64>,
@@ -1042,13 +1100,12 @@ impl FileWriter {
         mut self,
         mut stop: oneshot::Receiver<StreamCode>,
     ) -> Option<Result<(u64, [u8; 32]), FileFailure>> {
-        let Ok(mut file) = tokio::fs::OpenOptions::new()
-            .write(true)
-            .open(&self.path)
-            .await
-        else {
+        let handle = std::mem::replace(&mut self.handle, FileHandle::Fd(-1));
+        let opened = tokio::task::spawn_blocking(move || handle.open_write()).await;
+        let Ok(Ok(file)) = opened else {
             return self.fail(FileFailure::WriteFailed);
         };
+        let mut file = tokio::fs::File::from_std(file);
         let mut hasher = blake3::Hasher::new();
         let mut total = 0u64;
 

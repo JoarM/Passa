@@ -144,17 +144,27 @@ A command-line node for development: `passa-cli listen`, `passa-cli send <device
 
 Commands are synchronous and return immediately. They only fail for errors that can be detected straight away (unknown device, invalid argument). Everything else is reported through events.
 
+Across the FFI, IDs and paths are strings: a `DeviceId` is the 52-character Base32 device ID (§2.2 of protocol.md), a `TransferId` is 32 lowercase hex characters, and socket addresses are in Rust's `SocketAddr` text form. Commands that take an ID return `Err(InvalidArgument)` or `Err(UnknownTransfer)` for one that can't be parsed. Records that show a device also carry its `short_fingerprint` (and `ThisDevice` the full display `fingerprint`), so the apps never format fingerprints themselves.
+
 ```rust
 #[derive(uniffi::Object)]
 pub struct PassaCore { /* handle to the engine */ }
 
 #[uniffi::export]
 impl PassaCore {
+    // Two constructors instead of an optional storage argument, because
+    // uniffi-bindgen-cs support for Option<Arc<dyn Trait>> is unconfirmed.
     #[uniffi::constructor]
-    pub fn new(
-        config: CoreConfig,                    // data dir, device name/type, OS, app version, discovery mode
+    pub fn new(                                // built-in FsStorage (Windows, macOS)
+        config: CoreConfig,                    // data dir, device name/type, OS, app version, discovery mode, bind address/port
         listener: Arc<dyn EventListener>,
-        storage: Option<Arc<dyn StorageProvider>>, // None = built-in FsStorage
+        secrets: Arc<dyn SecretStore>,
+    ) -> Result<Arc<Self>, CoreError>;
+    #[uniffi::constructor]
+    pub fn with_storage(                       // platform storage (Android, iOS)
+        config: CoreConfig,
+        listener: Arc<dyn EventListener>,
+        storage: Arc<dyn StorageProvider>,
         secrets: Arc<dyn SecretStore>,
     ) -> Result<Arc<Self>, CoreError>;
 
@@ -172,7 +182,7 @@ impl PassaCore {
     pub fn devices(&self) -> Vec<Device>;      // snapshot, e.g. for restoring the UI
     pub fn this_device(&self) -> ThisDevice;   // name, fingerprint for display
     pub fn trusted_devices(&self) -> Vec<TrustedDevice>; // trusted and blocked
-    pub fn pairing_uri(&self) -> String;       // passa:// URI for the QR code
+    pub fn pairing_uri(&self) -> Option<String>; // passa:// URI for the QR code; None until started
     // `trust`: the QR code was scanned in person, so trust without a code.
     pub fn connect_uri(&self, uri: String, trust: bool) -> Result<DeviceId, CoreError>;
     // Connects to learn the device's identity; it then arrives as DeviceFound.
@@ -180,22 +190,31 @@ impl PassaCore {
 
     // Transfers
     pub fn send(&self, device: DeviceId, items: Vec<SendItem>) -> Result<TransferId, CoreError>;
-    pub fn respond_to_offer(&self, transfer: TransferId, accept: bool);
-    pub fn cancel_transfer(&self, transfer: TransferId);
+    // These and the commands below return Err only for an ID that can't be parsed.
+    pub fn respond_to_offer(&self, transfer: TransferId, accept: bool) -> Result<(), CoreError>;
+    pub fn cancel_transfer(&self, transfer: TransferId) -> Result<(), CoreError>;
 
     // Trust
     // Starts verification (§7.3) on a transfer with the device that the user can
     // see. Without one: Err(NotConnected) (trusting outside a transfer is in the backlog).
     pub fn trust_device(&self, device: DeviceId) -> Result<(), CoreError>;
-    pub fn confirm_verification(&self, device: DeviceId, matched: bool);
-    pub fn untrust_device(&self, device: DeviceId);
-    pub fn block_device(&self, device: DeviceId);
+    pub fn confirm_verification(&self, device: DeviceId, matched: bool) -> Result<(), CoreError>;
+    pub fn untrust_device(&self, device: DeviceId) -> Result<(), CoreError>;
+    pub fn block_device(&self, device: DeviceId) -> Result<(), CoreError>;
 
     // External discovery (iOS)
-    pub fn report_peer(&self, peer: ExternalPeer);
-    pub fn remove_peer(&self, device: DeviceId);
+    pub fn report_peer(&self, peer: ExternalPeer) -> Result<(), CoreError>;
+    pub fn remove_peer(&self, device: DeviceId) -> Result<(), CoreError>;
 }
+
+// An English description of a TransferError, for logs or as a fallback.
+#[uniffi::export]
+pub fn transfer_error_message(error: TransferError) -> String;
+#[uniffi::export]
+pub fn core_version() -> String;
 ```
+
+Dropping the last reference to `PassaCore` stops the engine and waits up to a few seconds for it, including for the event thread to deliver what's queued. So the app must never drop it from a thread that the event listener waits for.
 
 ### 4.2 Send items
 
@@ -240,7 +259,9 @@ pub enum Event {
     VerificationFinished { device: DeviceId, matched: bool },  // stop showing the code
     TrustChanged { device: DeviceId, state: TrustState },
 
-    Error { error: CoreError },                // e.g. port in use, UDP blocked
+    // e.g. port in use, UDP blocked. A kind and message rather than a
+    // CoreError, because error types as fields are unconfirmed in uniffi-bindgen-cs.
+    Error { kind: ErrorKind, message: String },
 }
 ```
 
@@ -259,14 +280,20 @@ These are the only places where the core calls code written in another language.
 ```rust
 #[uniffi::export(with_foreign)]
 pub trait StorageProvider: Send + Sync {
-    /// Open a file the platform passed as SendItem::Handle.
+    /// Open a file the platform passed as SendItem::Handle. Called when that
+    /// file's turn comes, not when the offer is built, so a large folder
+    /// never holds thousands of files open. A source that fails to open
+    /// fails as that one file.
     fn open_source(&self, source_id: String) -> Result<FileHandle, StorageError>;
+    /// Called exactly once after each successful open_source, when the file
+    /// has been sent or has failed (e.g. to stop security-scoped access on iOS).
     fn release_source(&self, source_id: String);
 
     /// Create a directory entry from an offer (and any missing parents).
     fn create_directory(&self, transfer: TransferId, relative_path: String)
         -> Result<(), StorageError>;
-    /// Create a temporary output file for an incoming entry.
+    /// Create a temporary output file for an incoming entry. The file must
+    /// exist when this returns: the core opens it for writing, never creating it.
     fn create_output(&self, transfer: TransferId, relative_path: String, size: u64)
         -> Result<OutputFile, StorageError>;
     /// Make a completed output file visible under its final name, never
@@ -285,7 +312,10 @@ pub trait StorageProvider: Send + Sync {
 
 pub enum FileHandle {
     Path { path: String },
-    /// A raw file descriptor. The core takes ownership and closes it.
+    /// A raw file descriptor (Android, from ParcelFileDescriptor.detachFd()).
+    /// The core takes ownership and closes it; the platform must not touch it
+    /// again. Converting it to a Rust File is the workspace's only unsafe code
+    /// (FileHandle::open_read/open_write in passa-storage).
     Fd { fd: i32 },
 }
 

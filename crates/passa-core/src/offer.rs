@@ -7,8 +7,8 @@ use passa_protocol::limits::MAX_MESSAGE_SIZE;
 use passa_protocol::offer::validate_offer;
 use passa_protocol::path::validate_path;
 use passa_protocol::proto::{Entry, EntryKind, Envelope, Offer, envelope::Message};
-use passa_storage::{FileHandle, SourceKind, StorageProvider, walk_paths};
-use passa_transport::SendRequest;
+use passa_storage::{SourceKind, walk_paths};
+use passa_transport::{SendRequest, Source};
 use prost::Message as _;
 
 use crate::api::{SendItem, TransferError, TransferId};
@@ -33,20 +33,22 @@ impl BuiltOffer {
     }
 }
 
-/// Walks folders, opens platform sources and builds the offer. Blocking:
-/// run it on a blocking thread.
+/// Walks folders and builds the offer. Blocking: run it on a blocking thread.
+///
+/// Platform sources aren't opened here but when each file's turn comes, so
+/// a large folder doesn't hold thousands of files open (Android limits
+/// open descriptors). A source that's gone by then fails as that file.
+///
 pub(crate) fn build_offer(
     transfer_id: TransferId,
     items: &[SendItem],
-    storage: &dyn StorageProvider,
 ) -> Result<BuiltOffer, TransferError> {
-    build_offer_with_limit(transfer_id, items, storage, MAX_MESSAGE_SIZE)
+    build_offer_with_limit(transfer_id, items, MAX_MESSAGE_SIZE)
 }
 
 fn build_offer_with_limit(
     transfer_id: TransferId,
     items: &[SendItem],
-    storage: &dyn StorageProvider,
     max_size: usize,
 ) -> Result<BuiltOffer, TransferError> {
     let mut entries = Vec::new();
@@ -65,7 +67,7 @@ fn build_offer_with_limit(
         let entry_id = entries.len() as u32 + 1;
         let kind = match item.kind {
             SourceKind::File => {
-                sources.insert(entry_id, FileHandle::Path(item.source));
+                sources.insert(entry_id, Source::Path(item.source));
                 EntryKind::File
             }
             SourceKind::Directory => EntryKind::Directory,
@@ -94,21 +96,17 @@ fn build_offer_with_limit(
             skipped.push(relative_path.clone());
             continue;
         }
-        // Opened now, so a source that's gone is reported before sending.
-        match storage.open_source(source_id) {
-            Ok(handle) => {
-                let entry_id = entries.len() as u32 + 1;
-                sources.insert(entry_id, handle);
-                entries.push(Entry {
-                    entry_id,
-                    path: relative_path.clone(),
-                    kind: EntryKind::File as i32,
-                    size: *size,
-                    modified_unix_ms: *modified_unix_ms,
-                });
-            }
-            Err(_) => skipped.push(relative_path.clone()),
+        let entry_id = entries.len() as u32 + 1;
+        if *size > 0 {
+            sources.insert(entry_id, Source::Platform(source_id.clone()));
         }
+        entries.push(Entry {
+            entry_id,
+            path: relative_path.clone(),
+            kind: EntryKind::File as i32,
+            size: *size,
+            modified_unix_ms: *modified_unix_ms,
+        });
     }
 
     if entries.is_empty() {
@@ -151,14 +149,9 @@ fn check_size(offer: &Offer, max_size: usize) -> Result<(), TransferError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use passa_storage::FsStorage;
     use std::fs;
 
     const ID: TransferId = [9; 16];
-
-    fn storage() -> FsStorage {
-        FsStorage::new(std::env::temp_dir().join("unused"))
-    }
 
     #[test]
     fn paths_and_handles() {
@@ -168,7 +161,6 @@ mod tests {
         fs::write(folder.join("a.jpg"), b"aaa").unwrap();
         let single = dir.path().join("note.txt");
         fs::write(&single, b"hi").unwrap();
-        // FsStorage treats the source ID as a path.
         let handle_source = dir.path().join("from-platform.bin");
         fs::write(&handle_source, b"12345").unwrap();
 
@@ -197,7 +189,7 @@ mod tests {
                 modified_unix_ms: None,
             },
         ];
-        let built = build_offer(ID, &items, &storage()).unwrap();
+        let built = build_offer(ID, &items).unwrap();
         let paths: Vec<&str> = built
             .request
             .offer
@@ -207,12 +199,21 @@ mod tests {
             .collect();
         assert_eq!(
             paths,
-            ["Trip", "Trip/a.jpg", "note.txt", "Shared/from-platform.bin"]
+            [
+                "Trip",
+                "Trip/a.jpg",
+                "note.txt",
+                "Shared/from-platform.bin",
+                "gone.bin"
+            ]
         );
-        assert_eq!(built.total_size(), 3 + 2 + 5);
-        assert_eq!(built.file_count(), 4);
-        assert_eq!(built.request.sources.len(), 3);
-        assert_eq!(built.skipped.len(), 3);
+        assert_eq!(built.total_size(), 3 + 2 + 5 + 1);
+        assert_eq!(built.file_count(), 5);
+        // Platform sources are opened later, so a missing one isn't noticed
+        // here: it fails when its turn comes.
+        assert_eq!(built.request.sources.len(), 4);
+        assert_eq!(built.request.sources[&5], Source::Platform("nope".into()));
+        assert_eq!(built.skipped.len(), 2);
         assert_eq!(built.paths[&4], "Shared/from-platform.bin");
         assert_eq!(built.request.offer.transfer_id, ID.to_vec());
     }
@@ -223,11 +224,11 @@ mod tests {
             path: PathBuf::from("/definitely/not/here"),
         }];
         assert_eq!(
-            build_offer(ID, &items, &storage()).unwrap_err(),
+            build_offer(ID, &items).unwrap_err(),
             TransferError::NothingToSend
         );
         assert_eq!(
-            build_offer(ID, &[], &storage()).unwrap_err(),
+            build_offer(ID, &[]).unwrap_err(),
             TransferError::NothingToSend
         );
     }
@@ -244,7 +245,7 @@ mod tests {
             modified_unix_ms: None,
         };
         assert!(matches!(
-            build_offer(ID, &[item.clone(), item], &storage()),
+            build_offer(ID, &[item.clone(), item]),
             Err(TransferError::Storage(_))
         ));
     }
@@ -258,8 +259,8 @@ mod tests {
             fs::write(folder.join(format!("file-{i:03}.txt")), b"x").unwrap();
         }
         let items = vec![SendItem::Path { path: folder }];
-        let small = build_offer_with_limit(ID, &items, &storage(), 1_000);
+        let small = build_offer_with_limit(ID, &items, 1_000);
         assert_eq!(small.unwrap_err(), TransferError::OfferTooLarge);
-        assert!(build_offer_with_limit(ID, &items, &storage(), 100_000).is_ok());
+        assert!(build_offer_with_limit(ID, &items, 100_000).is_ok());
     }
 }

@@ -1,6 +1,7 @@
 //! The `StorageProvider` platform interface (architecture.md §5.1).
 
 use std::fmt;
+use std::fs::{File, OpenOptions};
 use std::io;
 use std::path::PathBuf;
 
@@ -64,17 +65,78 @@ pub trait StorageProvider: Send + Sync {
 }
 
 /// An open file, or where to open it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Not `Clone`: an `Fd` has exactly one owner, and opening it twice would
+/// close the descriptor twice.
+#[derive(Debug, PartialEq, Eq)]
 pub enum FileHandle {
     /// A path the engine opens itself.
     Path(PathBuf),
-    /// A raw file descriptor (Android). The engine takes ownership and
-    /// closes it.
+    /// A raw file descriptor (Android). The platform hands it over, for
+    /// example with `ParcelFileDescriptor.detachFd()`, and must not use or
+    /// close it afterwards: the engine takes ownership and closes it.
     Fd(i32),
 }
 
+impl FileHandle {
+    /// Opens the file for reading.
+    pub fn open_read(self) -> io::Result<File> {
+        match self {
+            Self::Path(path) => File::open(path),
+            Self::Fd(fd) => file_from_fd(fd),
+        }
+    }
+
+    /// Opens an output file, which the provider has already created, for
+    /// writing from the start.
+    pub fn open_write(self) -> io::Result<File> {
+        match self {
+            Self::Path(path) => OpenOptions::new().write(true).open(path),
+            Self::Fd(fd) => file_from_fd(fd),
+        }
+    }
+
+    /// Releases the handle without using it: closes a descriptor.
+    pub fn close(self) {
+        if let Self::Fd(fd) = self {
+            drop(file_from_fd(fd));
+        }
+    }
+}
+
+/// Takes ownership of a raw file descriptor from the platform.
+///
+/// This is the workspace's only `unsafe` code. It is sound because of the
+/// contract on [`FileHandle::Fd`]: the platform detached the descriptor
+/// and gave up ownership, nothing else in the process closes it, and
+/// `FileHandle` isn't `Clone`, so the value is consumed exactly once here.
+/// The returned `File` closes it when dropped.
+#[cfg(unix)]
+#[allow(unsafe_code)]
+fn file_from_fd(fd: i32) -> io::Result<File> {
+    use std::os::fd::{FromRawFd, OwnedFd};
+    if fd < 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid file descriptor",
+        ));
+    }
+    // SAFETY: see above. `fd` is non-negative, open and owned by us.
+    let owned = unsafe { OwnedFd::from_raw_fd(fd) };
+    Ok(File::from(owned))
+}
+
+/// Raw file descriptors only come from Android.
+#[cfg(not(unix))]
+fn file_from_fd(_fd: i32) -> io::Result<File> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "file descriptors are only supported on Unix",
+    ))
+}
+
 /// A temporary file created by [`StorageProvider::create_output`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct OutputFile {
     pub output_id: String,
     pub handle: FileHandle,
