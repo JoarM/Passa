@@ -77,6 +77,21 @@ if ! $host_only; then
         echo "cargo-ndk isn't installed: cargo install cargo-ndk --locked" >&2
         exit 1
     fi
+    # Without ANDROID_NDK_HOME, use the newest NDK installed with the SDK.
+    if [ -z "${ANDROID_NDK_HOME:-}" ]; then
+        unset ANDROID_NDK_HOME # an empty value makes cargo-ndk fail
+        sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+        ndk="${ANDROID_NDK_LATEST_HOME:-}"
+        if [ -z "$ndk" ] && [ -n "$sdk" ] && [ -d "$sdk/ndk" ]; then
+            ndk="$(ls -d "$sdk"/ndk/*/ 2> /dev/null | sort -V | tail -n 1)"
+        fi
+        if [ -z "$ndk" ]; then
+            echo "No Android NDK found: set ANDROID_NDK_HOME, or ANDROID_HOME with an NDK installed." >&2
+            exit 1
+        fi
+        export ANDROID_NDK_HOME="${ndk%/}"
+    fi
+    echo "Using the NDK in $ANDROID_NDK_HOME"
     targets=()
     for abi in "${abis[@]}"; do
         case "$abi" in

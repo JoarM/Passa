@@ -122,7 +122,7 @@ Then, in three parts:
 - [x] xUnit tests (`platforms/windows/Passa.Core.Tests`) that load the library and transfer files with a `passa-cli` process as the other device, in both directions, plus C# implementations of `EventListener`, `SecretStore` and `StorageProvider`, and exceptions crossing the boundary both ways.
 - [x] Generator limit found: an enum variant's field can't share a name with another variant of the same enum. `FileFinished.error` became `failure`, and `Completed { succeeded, failed }` became `files_succeeded`/`files_failed` (architecture.md §4).
 - [x] Build and test the C# bindings in CI (Windows).
-- [ ] Confirm part 2 passes on GitHub.
+- [x] Confirm part 2 passes on GitHub. Passed on commit `2fdbe59`.
 
 **Part 3: Swift and Kotlin**
 

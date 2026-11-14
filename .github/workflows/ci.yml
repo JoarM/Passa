@@ -105,10 +105,9 @@ jobs:
       - name: Install cargo-ndk
         run: command -v cargo-ndk || cargo install cargo-ndk --locked
 
-      # The runner has the Android SDK and NDK installed.
+      # The runner has the Android SDK and NDK installed; the script finds
+      # the NDK through ANDROID_NDK_LATEST_HOME or ANDROID_HOME.
       - name: Build the libraries and generate bindings
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: scripts/build-android.sh
 
       # Unit tests run on the JVM against the Linux build of the library;
