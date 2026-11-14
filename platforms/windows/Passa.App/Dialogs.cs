@@ -21,6 +21,7 @@ public sealed class Dialogs
     readonly Queue<Func<Task>> queue = new();
     readonly HashSet<string> resolvedOffers = [];
     readonly Dictionary<string, OfferPrompt> offersWaitingForTrust = [];
+    readonly Dictionary<string, OfferPrompt> waitingOffers = [];
     bool showing;
     ContentDialog? open;
     string? openOffer;
@@ -31,16 +32,45 @@ public sealed class Dialogs
     {
         this.window = window;
         this.model = model;
-        model.OfferArrived += (_, offer) => Enqueue(() => ShowOffer(offer));
+        model.OfferArrived += (_, offer) =>
+        {
+            if (window.IsShown)
+            {
+                Enqueue(() => ShowOffer(offer));
+            }
+            else
+            {
+                // A notification asks instead; the prompt waits for the window.
+                waitingOffers[offer.TransferId] = offer;
+            }
+        };
         model.OfferClosed += (_, transfer) =>
         {
             resolvedOffers.Add(transfer);
+            waitingOffers.Remove(transfer);
             if (openOffer == transfer)
             {
                 CloseOpen();
             }
         };
-        model.VerificationStarted += (_, prompt) => Enqueue(() => ShowVerification(prompt));
+        // A transfer that ended (e.g. the sender gave up) can't be answered any more.
+        model.TransferEnded += (_, item) =>
+        {
+            resolvedOffers.Add(item.Id);
+            waitingOffers.Remove(item.Id);
+            if (openOffer == item.Id)
+            {
+                CloseOpen();
+            }
+        };
+        model.VerificationStarted += (_, prompt) =>
+        {
+            // Another device asking while the window is hidden gets a notification.
+            if (window.IsShown || !prompt.RequestedByPeer)
+            {
+                Enqueue(() => ShowVerification(prompt));
+            }
+        };
         model.VerificationEnded += (_, ended) =>
         {
             if (openVerification == ended.DeviceId)
@@ -53,6 +83,19 @@ public sealed class Dialogs
                 Enqueue(() => ShowOffer(offer));
             }
         };
+    }
+
+    /// <summary>The window was opened: ask about offers that arrived while it was hidden, <paramref name="first"/> first.</summary>
+    public void ShowWaitingOffers(string? first)
+    {
+        var offers = waitingOffers.Values
+            .OrderBy(o => o.TransferId == first ? 0 : 1)
+            .ToList();
+        waitingOffers.Clear();
+        foreach (var offer in offers)
+        {
+            Enqueue(() => ShowOffer(offer));
+        }
     }
 
     void Enqueue(Func<Task> show)
@@ -255,16 +298,25 @@ public sealed class Dialogs
     {
         var content = new StackPanel { Spacing = 12, MaxWidth = 460 };
         content.Children.Add(Text($"Couldn't reach {deviceName}. Something on this PC or network is probably blocking Passa."));
-        content.Children.Add(Text("Is this network set to Public?", strong: true));
+        var publicNetwork = model.PublicNetworkName;
+        content.Children.Add(Text(publicNetwork != null ? $"\"{publicNetwork}\" is set to Public" : "Is this network set to Public?", strong: true));
         content.Children.Add(Text("On Public networks, Windows blocks other devices from reaching this PC. If it's your own network, set it to Private: Settings › Network & internet › your network › Private network."));
         content.Children.Add(Text("Check Windows Firewall", strong: true));
         content.Children.Add(Text("Passa should be allowed for Private networks."));
         content.Children.Add(Text("Guest or office Wi-Fi?", strong: true));
         content.Children.Add(Text("These networks often keep devices apart on purpose. Try your main network, or ask whoever runs it."));
         var dialog = Dialog("Let Passa through", content);
+        dialog.PrimaryButtonText = "Open network settings";
         dialog.CloseButtonText = "Close";
-        await Show(dialog);
+        dialog.DefaultButton = publicNetwork != null ? ContentDialogButton.Primary : ContentDialogButton.Close;
+        if (await Show(dialog) == ContentDialogResult.Primary)
+        {
+            await OpenNetworkSettings();
+        }
     });
+
+    public static async Task OpenNetworkSettings() =>
+        await global::Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:network-status"));
 
     static async Task<BitmapImage> QrImage(string text)
     {

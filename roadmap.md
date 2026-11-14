@@ -173,16 +173,19 @@ Minimum Windows 10 version 2004 (build 19041), decided 2026-11-14; Windows 10 ge
 - [x] Checked by hand against `passa-cli` peers on this PC: discovery, an offer, decline, the full trust flow (code shown on both sides, the offer comes back, then accepted), and settings.
 - [x] The core now reports the receive folder in `ThisDevice` (and republishes it when it changes).
 - [x] CI builds the app and runs its tests on Windows.
-- [ ] Confirm part 1 passes on GitHub.
+- [x] Confirm part 1 passes on GitHub. Passed on commit `51237a5`.
 
 **Part 2: background and system integration**
 
-- [ ] Single instance, closing to the tray, and the tray icon with its popup (receiving on/off, recent transfers) in the three states from the design.
-- [ ] Offer notifications with Accept and Decline when the window is hidden (Windows App SDK app notifications).
-- [ ] Network change detection (`NetworkInformation.NetworkStatusChanged` → `network_changed`).
-- [ ] Detect a network set to Public, where Windows blocks incoming connections despite the firewall rule for private networks, and show the firewall help (design canvas: "Windows: firewall help, Public network").
-- [ ] First run: the welcome screen, which asks for a device name only when the PC's name looks generated (e.g. `DESKTOP-4F7K2Q`), pre-filled with a suggestion from the Windows account (branddesign.md §12). `DeviceInfo.LooksGenerated` and `SuggestedName` exist and are tested.
-- [ ] Device type detection beyond desktop/laptop (e.g. tablets), and the window icon.
+- [x] Single instance (Windows App SDK `AppInstance`): a second launch hands its activation to the running Passa, which brings its window forward, and exits. Checked by launching twice.
+- [x] Closing the window hides it to the tray (with a one-time notification explaining that), and Quit in the tray menu exits. The tray icon is plain Win32 (`TrayIcon.cs`, no dependency): left click opens Passa; the native menu has Open Passa, Send files…, Receiving (checked) and Quit Passa; the icon shows the three states from the design (on, off, transfer in progress) in light or dark to match the taskbar, and comes back if Explorer restarts.
+- [x] Notifications while the window is hidden: offers with Accept, Decline and Trust… (Trust opens the prompt in the app), finished transfers that need attention or brought files in, and verification codes another device asks about. An offer's notification is withdrawn when it's answered elsewhere or its transfer ends; leftovers from an earlier run are cleared at startup. Offers that arrived while hidden are asked about when the window opens. Checked by hand, except pressing a notification's own buttons, which UI Automation can't reach.
+- [x] Network change detection (`NetworkInformation.NetworkStatusChanged` → `network_changed`).
+- [x] Detect a connected network set to Public (Network List Manager) and show a warning with "Open network settings" on the Send page; the firewall help names the network.
+- [x] First run: the welcome screen from the design, which asks for a device name only when the PC's name looks generated, pre-filled with "*first name*'s PC" from the Windows account.
+- [x] Device type from Windows' power platform role (desktop, laptop or tablet), and the window icon.
+- [x] Placeholder icons (app, tray states) drawn from the mark by `scripts/make-windows-icons.ps1`, to be replaced by the designer's.
+- [ ] Confirm part 2 passes on GitHub.
 
 **Part 3: Explorer and installer**
 

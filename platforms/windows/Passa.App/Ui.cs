@@ -55,6 +55,10 @@ public static class Ui
 
     public static Visibility ShowTrusted(TrustState trust) => trust == TrustState.Trusted ? Visibility.Visible : Visibility.Collapsed;
 
+    public static bool HasText(string? text) => !string.IsNullOrEmpty(text);
+
+    public static string PublicNetworkTitle(string? name) => name is null ? "" : $"\"{name}\" is set to Public";
+
     public static string ReceivingTitle(bool receiving) => receiving ? "Receiving is on." : "Receiving is off.";
 
     public static string ReceivingDetail(bool receiving, string name) =>

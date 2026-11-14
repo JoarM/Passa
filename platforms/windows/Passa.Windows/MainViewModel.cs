@@ -41,6 +41,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string? pairingUri;
     [ObservableProperty] private ushort? port;
     [ObservableProperty] private string? lastError;
+    /// <summary>A connected network Windows treats as Public, where it blocks other devices.</summary>
+    [ObservableProperty] private string? publicNetworkName;
+    /// <summary>Whether any transfer is running (the tray shows the "active" icon).</summary>
+    [ObservableProperty] private bool hasActiveTransfers;
 
     public bool HasDevices => Devices.Count > 0;
     public bool HasTransfers => Transfers.Count > 0;
@@ -53,10 +57,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event EventHandler<VerificationPrompt>? VerificationStarted;
     /// <summary>The codes were compared: stop showing the code.</summary>
     public event EventHandler<(string DeviceId, bool Matched)>? VerificationEnded;
+    /// <summary>A transfer finished, however it ended.</summary>
+    public event EventHandler<TransferItem>? TransferEnded;
 
     public void Start()
     {
         core.Start();
+        PublicNetworkName = NetworkCategory.PublicNetworkName();
         ApplySnapshot();
     }
 
@@ -119,6 +126,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     public void SetReceiveFolder(string folder) => core.SetReceiveFolder(folder);
+
+    /// <summary>Wi-Fi joined, address changed: rediscover, and recheck whether the network is Public.</summary>
+    public void NetworkChanged()
+    {
+        core.NetworkChanged();
+        PublicNetworkName = NetworkCategory.PublicNetworkName();
+        RefreshThisDevice();
+    }
 
     partial void OnReceivingChanged(bool value)
     {
@@ -209,6 +224,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         transfers[item.Id] = item;
         Transfers.Insert(0, item);
         OnPropertyChanged(nameof(HasTransfers));
+        HasActiveTransfers = true;
     }
 
     TransferItem TransferFor(string id, Direction direction, string deviceName, string what)
@@ -291,6 +307,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     var facts = new TransferFacts(finished.Direction, done.DeviceName, done.FileCount, done.TotalSize,
                         DateTimeOffset.Now - done.StartedAt, done.FailedFiles, ReceiveFolder);
                     done.Apply(Wording.Finished(facts, finished.Outcome));
+                    HasActiveTransfers = Transfers.Any(t => t.IsActive);
+                    TransferEnded?.Invoke(this, done);
                 }
                 break;
 

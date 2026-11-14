@@ -45,15 +45,85 @@ public static partial class DeviceInfo
         return string.IsNullOrWhiteSpace(firstName) ? $"My {thing}" : $"{firstName.Trim()}'s {thing}";
     }
 
-    /// <summary>A laptop has a battery; a desktop doesn't.</summary>
+    /// <summary>
+    /// Desktop, laptop or tablet, as Windows' power platform role reports it;
+    /// otherwise a laptop if there's a battery.
+    /// </summary>
     public static DeviceType Type()
     {
+        try
+        {
+            switch (PowerDeterminePlatformRoleEx(PlatformRoleVersion2))
+            {
+                case PlatformRoleMobile:
+                    return DeviceType.Laptop;
+                case PlatformRoleSlate:
+                    return DeviceType.Tablet;
+                case PlatformRoleUnspecified:
+                    break;
+                default:
+                    return DeviceType.Desktop;
+            }
+        }
+        catch (Exception)
+        {
+            // Fall back to the battery check.
+        }
         if (GetSystemPowerStatus(out var status) && status.BatteryFlag != NoSystemBattery && status.BatteryFlag != Unknown)
         {
             return DeviceType.Laptop;
         }
         return DeviceType.Desktop;
     }
+
+    /// <summary>
+    /// The signed-in user's first name, for suggesting "Anna's PC": from the
+    /// Windows account, else the display name, else the user name.
+    /// </summary>
+    public static async Task<string?> FirstNameAsync()
+    {
+        try
+        {
+            var users = await global::Windows.System.User.FindAllAsync();
+            if (users.Count > 0
+                && await users[0].GetPropertyAsync(global::Windows.System.KnownUserProperties.FirstName) is string first
+                && !string.IsNullOrWhiteSpace(first))
+            {
+                return first.Trim();
+            }
+        }
+        catch (Exception)
+        {
+            // Try the next source.
+        }
+        var display = DisplayName();
+        if (!string.IsNullOrWhiteSpace(display))
+        {
+            return display.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
+        }
+        var user = Environment.UserName;
+        return string.IsNullOrWhiteSpace(user) ? null : char.ToUpperInvariant(user[0]) + user[1..];
+    }
+
+    static string? DisplayName()
+    {
+        var buffer = new char[256];
+        var length = (uint)buffer.Length;
+        return GetUserNameExW(NameDisplay, buffer, ref length) ? new string(buffer, 0, (int)length) : null;
+    }
+
+    const uint PlatformRoleVersion2 = 2;
+    const int PlatformRoleUnspecified = 0;
+    const int PlatformRoleMobile = 2;
+    const int PlatformRoleSlate = 8;
+    const int NameDisplay = 3;
+
+    [LibraryImport("powrprof.dll")]
+    private static partial int PowerDeterminePlatformRoleEx(uint version);
+
+    [LibraryImport("secur32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetUserNameExW(int format, [Out] char[] buffer, ref uint size);
 
     /// <summary>The user's Downloads folder (it can be moved, so ask Windows).</summary>
     public static string DownloadsFolder()

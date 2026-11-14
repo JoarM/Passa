@@ -156,3 +156,35 @@ public class DpapiSecretStoreTests : IDisposable
         Assert.Throws<StorageException.Io>(() => store.Get("device-key"));
     }
 }
+
+public class AppStateTests
+{
+    [Fact]
+    public void RoundTripAndDamagedFileStartsOver()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "passa-state-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Assert.False(AppState.Load(dir).FirstRunDone);
+            new AppState { FirstRunDone = true }.Save(dir);
+            Assert.True(AppState.Load(dir).FirstRunDone);
+            File.WriteAllText(Path.Combine(dir, "windows-app.json"), "{ not json");
+            Assert.False(AppState.Load(dir).FirstRunDone);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void PublicNetworkCheckNeverThrows()
+    {
+        // The answer depends on this machine's network; it must just not fail.
+        var name = NetworkCategory.PublicNetworkName();
+        Assert.True(name == null || name.Length > 0);
+    }
+
+    [Fact]
+    public void DeviceTypeIsKnown() => Assert.NotEqual(DeviceType.Unspecified, DeviceInfo.Type());
+}

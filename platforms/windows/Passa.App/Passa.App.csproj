@@ -30,6 +30,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>0.1.0</Version>
+    <!-- Program.cs has its own Main, for running once per user. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <!-- Source-generated Win32 calls. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -41,6 +45,11 @@
 
   <ItemGroup>
     <ProjectReference Include="../Passa.Windows/Passa.Windows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Icons from scripts/make-windows-icons.ps1 (placeholders until the final design). -->
+    <Content Include="Assets/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

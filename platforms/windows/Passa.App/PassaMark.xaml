@@ -5,7 +5,9 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Width="20" Height="20">
-    <Border Background="#F2683C" CornerRadius="5">
+    <!-- Drawn at 20 px and scaled, so the corners stay in proportion. -->
+    <Viewbox>
+    <Border Width="20" Height="20" Background="#F2683C" CornerRadius="5">
         <Viewbox Margin="1">
             <Canvas Width="100" Height="100">
                 <Path Data="M24,70 Q50,2 76,70" Stroke="#1F1A24" StrokeThickness="9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
@@ -15,4 +17,5 @@
             </Canvas>
         </Viewbox>
     </Border>
+    </Viewbox>
 </UserControl>

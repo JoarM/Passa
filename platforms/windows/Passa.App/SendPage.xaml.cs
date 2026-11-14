@@ -197,6 +197,8 @@ public sealed partial class SendPage : Page
 
     void Settings_Click(object sender, RoutedEventArgs e) => window.ShowSettings();
 
+    async void NetworkSettings_Click(object sender, RoutedEventArgs e) => await Dialogs.OpenNetworkSettings();
+
     void ShowQr_Click(object sender, RoutedEventArgs e) => window.Dialogs.ShowQrCode();
 
     void EnterAddress_Click(object sender, RoutedEventArgs e) => window.Dialogs.ShowConnectByAddress();

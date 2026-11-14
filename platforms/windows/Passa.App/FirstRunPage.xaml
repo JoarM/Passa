@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Design canvas: "Windows: first run". One screen, then done. -->
+<Page
+    x:Class="Passa.App.FirstRunPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Passa.App"
+    Background="Transparent">
+
+    <ScrollViewer>
+        <StackPanel Width="520" Margin="0,32,0,32" Padding="40,36,40,28" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="12"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+            <local:PassaMark Width="88" Height="88" HorizontalAlignment="Center" />
+            <TextBlock Text="Passa is ready" Style="{StaticResource SubtitleTextBlockStyle}" FontSize="28" HorizontalAlignment="Center" />
+            <TextBlock Text="Open Passa on your other devices too. They'll appear here as soon as they're on the same network."
+                       TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+            <StackPanel Padding="16,14" Spacing="12" CornerRadius="12"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <!-- The PC's own name, or a question when Windows made the name up. -->
+                <Grid ColumnSpacing="14" x:Name="NameRow">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE7F4;" FontSize="18" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="Others see this PC as" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="NameText" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    </StackPanel>
+                    <HyperlinkButton Grid.Column="2" Content="Change" Click="ChangeName_Click" />
+                </Grid>
+                <TextBox x:Name="NameBox" Visibility="Collapsed" MaxLength="63"
+                         Header="What should others see this PC as?"
+                         Description="Suggested from your Windows account" />
+                <Grid ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE8B7;" FontSize="18" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="Received files go to" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="FolderText" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    </StackPanel>
+                    <HyperlinkButton Grid.Column="2" Content="Change" Click="ChangeFolder_Click" />
+                </Grid>
+            </StackPanel>
+
+            <Grid Padding="14,12" ColumnSpacing="12" CornerRadius="10" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE7C4;" FontSize="18" Foreground="{ThemeResource EmberBrush}" />
+                <TextBlock Grid.Column="1" TextWrapping="Wrap"
+                           Text="Passa keeps running in the notification area, so you can receive files with the window closed." />
+            </Grid>
+
+            <Button Content="Get started" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Click="GetStarted_Click" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

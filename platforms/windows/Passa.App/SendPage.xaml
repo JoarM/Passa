@@ -60,7 +60,18 @@
                 </StackPanel>
             </Grid>
 
-            <InfoBar Grid.Row="1" x:Name="ErrorBar" Severity="Error" IsOpen="False" Closed="ErrorBar_Closed" />
+            <StackPanel Grid.Row="1" Spacing="8">
+                <InfoBar x:Name="ErrorBar" Severity="Error" IsOpen="False" Closed="ErrorBar_Closed" />
+                <!-- Design canvas: "Windows: firewall help, Public network". -->
+                <InfoBar Severity="Warning" IsClosable="False"
+                         Title="{x:Bind local:Ui.PublicNetworkTitle(Model.PublicNetworkName), Mode=OneWay}"
+                         Message="On Public networks, Windows blocks other devices from reaching this PC. If it's your own network, set it to Private."
+                         IsOpen="{x:Bind local:Ui.HasText(Model.PublicNetworkName), Mode=OneWay}">
+                    <InfoBar.ActionButton>
+                        <Button Content="Open network settings" Click="NetworkSettings_Click" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+            </StackPanel>
 
             <InfoBar Grid.Row="2" x:Name="PendingBar" Severity="Informational" IsOpen="False" IsClosable="False">
                 <InfoBar.ActionButton>
