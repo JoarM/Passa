@@ -191,6 +191,13 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # The emulator needs several GB for its data partition; the runner's
+      # preinstalled tools this job doesn't use take the room.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+
       - name: Install Rust toolchain
         run: rustup toolchain install
 
@@ -225,9 +232,10 @@ jobs:
           api-level: 29
           arch: x86_64
           target: default
-          # The runner's four cores; with two, it didn't boot in 10 minutes.
           cores: 4
           ram-size: 4096M
+          # The tests need little room; the default data partition is 7 GB.
+          disk-size: 2048M
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
