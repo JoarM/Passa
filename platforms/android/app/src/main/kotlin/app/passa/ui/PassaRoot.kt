@@ -1,0 +1,176 @@
+package app.passa.ui
+
+import android.app.DownloadManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.os.Environment
+import android.os.StatFs
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import app.passa.AppController
+import app.passa.logic.AppModel
+import app.passa.logic.DeviceItem
+import app.passa.logic.Prompt
+import app.passa.platform.Picked
+import app.passa.platform.PickedFiles
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private enum class Screen { HOME, PAIR, SCAN, ADDRESS, SETTINGS, TRUSTED }
+
+@Composable
+fun PassaRoot(controller: AppController) {
+    val model = controller.model
+    if (model == null) {
+        StartupError(controller.startupError ?: "Passa couldn't start.")
+        return
+    }
+    if (!controller.firstRunDone) {
+        WelcomeScreen(model, onContinue = controller::finishFirstRun)
+        return
+    }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var stack by rememberSaveable { mutableStateOf(listOf(Screen.HOME.name)) }
+    val screen = Screen.valueOf(stack.last())
+    fun open(next: Screen) {
+        stack = stack + next.name
+    }
+    fun back() {
+        stack = stack.dropLast(1)
+    }
+    fun home() {
+        stack = listOf(Screen.HOME.name)
+    }
+    BackHandler(enabled = stack.size > 1) { back() }
+
+    // Sending: the device is chosen first (tapping it) or last (the "Send
+    // files" button, then the chooser sheet).
+    var targetId by rememberSaveable { mutableStateOf<String?>(null) }
+    var chooserFor by remember { mutableStateOf<Picked?>(null) }
+    fun sendPicked(read: () -> Picked) {
+        val id = targetId
+        scope.launch {
+            val picked = withContext(Dispatchers.IO) { read() }
+            if (picked.items.isEmpty()) {
+                model.lastError = "None of these files can be sent. They may have been moved or deleted."
+                return@launch
+            }
+            val device = id?.let { wanted -> model.devices.firstOrNull { it.id == wanted } }
+            if (id == null) {
+                chooserFor = picked
+            } else if (device == null) {
+                model.lastError = "That device isn't nearby any more."
+            } else {
+                model.send(device, picked.items, picked.what)
+            }
+        }
+    }
+    val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) sendPicked { PickedFiles.files(context.contentResolver, uris) }
+    }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) sendPicked { PickedFiles.folder(context.contentResolver, tree) }
+    }
+
+    fun startActivity(intent: Intent) {
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            model.lastError = "There's no app on this phone to open that."
+        }
+    }
+    val actions = HomeActions(
+        pickFilesFor = { device: DeviceItem? ->
+            targetId = device?.id
+            pickFiles.launch(arrayOf("*/*"))
+        },
+        pickFolderFor = { device ->
+            targetId = device.id
+            pickFolder.launch(null)
+        },
+        openPair = { open(Screen.PAIR) },
+        openSettings = { open(Screen.SETTINGS) },
+        openDownloads = { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) },
+        openWifiSettings = { startActivity(Intent(Settings.Panel.ACTION_WIFI)) },
+    )
+
+    // Errors show on the home screen; the other screens show their own.
+    LaunchedEffect(model.lastError, screen) {
+        val error = model.lastError
+        if (error != null && screen == Screen.HOME) {
+            model.lastError = null
+            snackbar.showSnackbar(error)
+        }
+    }
+
+    when (screen) {
+        Screen.HOME -> DevicesScreen(model, controller.onLocalNetwork, snackbar, actions)
+        Screen.PAIR -> PairScreen(model, onScan = { open(Screen.SCAN) }, onAddress = { open(Screen.ADDRESS) }, onBack = ::back)
+        Screen.SCAN -> ScanScreen(model, onPaired = ::home, onBack = ::back)
+        Screen.ADDRESS -> AddressScreen(model, onDone = ::home, onBack = ::back)
+        Screen.SETTINGS -> SettingsScreen(model, onTrusted = { open(Screen.TRUSTED) }, onBack = ::back)
+        Screen.TRUSTED -> TrustedScreen(model, onBack = ::back)
+    }
+
+    chooserFor?.let { picked ->
+        DeviceChooserSheet(
+            picked,
+            model.devices,
+            onChoose = { device ->
+                chooserFor = null
+                model.send(device, picked.items, picked.what)
+            },
+            onDismiss = { chooserFor = null },
+        )
+    }
+
+    when (val prompt = model.currentPrompt) {
+        is Prompt.Offer -> OfferSheet(prompt.offer, model, remember(prompt.offer.transferId) { freeSpace() })
+        is Prompt.Verification -> VerificationScreen(prompt.code, model)
+        null -> {}
+    }
+}
+
+/** Free space where received files go (shared storage). */
+private fun freeSpace(): Long? = try {
+    StatFs(Environment.getExternalStorageDirectory().path).availableBytes
+} catch (e: IllegalArgumentException) {
+    null
+}
+
+@Composable
+private fun StartupError(message: String) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            PassaMark(size = 64.dp)
+            Text("Passa couldn't start", style = MaterialTheme.typography.headlineSmall)
+            Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- branddesign.md §7. -->
+    <color name="background">#FFF8F5</color>
+    <color name="ember">#F2683C</color>
+    <color name="ink">#1F1A24</color>
+</resources>

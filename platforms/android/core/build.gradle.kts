@@ -16,9 +16,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        // Android 8.0. Must match MIN_SDK in scripts/build-android.sh.
-        minSdk = 26
+        // Android 10, for MediaStore pending entries (roadmap.md, Milestone 9).
+        // Must match MIN_SDK in scripts/build-android.sh.
+        minSdk = 29
         consumerProguardFiles("consumer-rules.pro")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     sourceSets {
@@ -26,6 +28,9 @@ android {
             java.srcDir(generated.dir("kotlin"))
             jniLibs.srcDir(generated.dir("jniLibs"))
         }
+        // Helpers for both the JVM tests and the device tests.
+        getByName("test").java.srcDir("src/testShared/kotlin")
+        getByName("androidTest").java.srcDir("src/testShared/kotlin")
     }
 
     compileOptions {
@@ -66,4 +71,8 @@ dependencies {
     implementation("net.java.dev.jna:jna:5.17.0@aar")
     testImplementation("net.java.dev.jna:jna:5.17.0")
     testImplementation("junit:junit:4.13.2")
+
+    // The binding tests on an emulator or device (src/androidTest).
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

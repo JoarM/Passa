@@ -1,0 +1,161 @@
+package app.passa
+
+import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.edit
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import app.passa.core.CoreConfig
+import app.passa.core.DiscoveryMode
+import app.passa.logic.AppModel
+import app.passa.logic.Wording
+import app.passa.platform.DeviceInfo
+import app.passa.platform.KeystoreSecretStore
+import app.passa.platform.MediaStoreStorage
+import java.io.File
+import kotlin.concurrent.thread
+
+/**
+ * Owns the model for as long as the app runs, and the Android pieces around
+ * it: the first run, the multicast lock discovery needs, and network
+ * changes. The screens come and go (rotation, the back button); this stays.
+ */
+class AppController(private val app: Application) : DefaultLifecycleObserver {
+    private val main = Handler(Looper.getMainLooper())
+    private val prefs = app.getSharedPreferences("app", Context.MODE_PRIVATE)
+    private val multicast = app.getSystemService(WifiManager::class.java)
+        ?.createMulticastLock("Passa discovery")
+        ?.apply { setReferenceCounted(false) }
+
+    var model: AppModel? = null
+        private set
+
+    /** The core couldn't start (e.g. the Keystore refused): shown instead of the app. */
+    var startupError: String? = null
+        private set
+
+    var firstRunDone by mutableStateOf(prefs.getBoolean(FIRST_RUN_DONE, false))
+        private set
+
+    /** On Wi-Fi or Ethernet, where other devices can be found. */
+    var onLocalNetwork by mutableStateOf(true)
+        private set
+
+    private var started = false
+    private var inFront = false
+
+    init {
+        try {
+            val storage = MediaStoreStorage(app.contentResolver)
+            thread(name = "Passa cleanup") { storage.deleteLeftovers() }
+            val config = CoreConfig(
+                dataDir = File(app.noBackupFilesDir, "passa").path,
+                defaultDeviceName = DeviceInfo.defaultName(app),
+                deviceType = DeviceInfo.type(app),
+                os = "android",
+                appVersion = BuildConfig.VERSION_NAME,
+                discovery = DiscoveryMode.NETWORK,
+                bindAddress = null,
+                port = null,
+                defaultReceiveFolder = null,
+            )
+            val secrets = KeystoreSecretStore(File(app.noBackupFilesDir, "secrets"))
+            model = AppModel(config, secrets, storage, SAVED_IN) { work -> main.post { work() } }
+        } catch (e: Exception) {
+            startupError = Wording.message(e)
+        }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+        watchNetwork()
+        // Before the welcome screen is done, nothing touches the network.
+        if (firstRunDone) {
+            start()
+        }
+    }
+
+    /** "Continue" on the welcome screen. */
+    fun finishFirstRun() {
+        prefs.edit { putBoolean(FIRST_RUN_DONE, true) }
+        firstRunDone = true
+        start()
+    }
+
+    private fun start() {
+        val model = model ?: return
+        if (started) {
+            return
+        }
+        started = true
+        model.start()
+        updateMulticastLock()
+    }
+
+    // Discovery only works while the multicast lock is held; it costs
+    // battery, so Passa holds it only while it's on screen. (Milestone 9
+    // part 2: also while a transfer runs in the foreground service.)
+
+    override fun onStart(owner: LifecycleOwner) {
+        inFront = true
+        updateMulticastLock()
+        if (started) {
+            // Announce again and pick up devices that appeared meanwhile.
+            model?.networkChanged()
+        }
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        inFront = false
+        updateMulticastLock()
+    }
+
+    private fun updateMulticastLock() {
+        val lock = multicast ?: return
+        if (started && inFront) lock.acquire() else if (lock.isHeld) lock.release()
+    }
+
+    private fun watchNetwork() {
+        val connectivity = app.getSystemService(ConnectivityManager::class.java) ?: return
+        connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            private var network: Network? = null
+            private var addresses: List<String> = emptyList()
+
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                val local = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                main.post { onLocalNetwork = local }
+            }
+
+            override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) {
+                val now = link.linkAddresses.map { it.toString() }
+                // The first report is the network as it is now.
+                val changed = this.network != null && (network != this.network || now != addresses)
+                this.network = network
+                addresses = now
+                if (changed) {
+                    main.post { if (started) model?.networkChanged() }
+                }
+            }
+
+            override fun onLost(network: Network) {
+                main.post { onLocalNetwork = false }
+            }
+        })
+    }
+
+    private companion object {
+        const val FIRST_RUN_DONE = "firstRunDone"
+
+        /** Where MediaStoreStorage saves files, as the Files app shows it. */
+        const val SAVED_IN = "Downloads › Passa"
+    }
+}

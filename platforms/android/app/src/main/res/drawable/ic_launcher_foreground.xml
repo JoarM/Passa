@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The arc mark in Ink (branddesign.md §5-6), on the 100-unit grid of
+     scripts/make-apple-icons.ps1, scaled into the adaptive icon's 66 dp safe
+     zone on its 108 dp canvas. Also the themed (monochrome) icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.66"
+        android:scaleY="0.66"
+        android:translateX="21"
+        android:translateY="28.6">
+        <path
+            android:pathData="M26,70 Q50,6 74,70"
+            android:strokeWidth="6"
+            android:strokeColor="@color/ink"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="@color/ink"
+            android:pathData="M19.5,70 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0 Z M67.5,70 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0 Z M39.5,38 a10.5,10.5 0 1,0 21,0 a10.5,10.5 0 1,0 -21,0 Z" />
+    </group>
+</vector>

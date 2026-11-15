@@ -10,6 +10,7 @@ and what was used.
 
 - [ ] **Cross-machine test** (Milestone 5): large files and folders between Windows and macOS with `passa-cli`, over Wi-Fi and Ethernet. Steps and tables: [cross-machine-test.md](cross-machine-test.md).
 - [ ] **Windows app and macOS app together** (Milestones 7–8): each finds the other, files and folders go both ways, trust and verification codes work, and blocking one hides the other's offers without telling it.
+- [ ] **Android app with the Windows and macOS apps** (Milestone 9): the same checks as above, on a real phone on the same Wi-Fi.
 
 ## Windows
 
@@ -29,3 +30,16 @@ No Mac was available while Milestone 8 was built. CI compiled the app and ran it
 - [ ] **Drag and drop** (Milestone 8): files and folders dropped from Finder onto the drop area or onto a device in the sidebar are sent.
 - [ ] **macOS 13** (Milestone 8): the minimum version runs the app. CI runs a newer macOS.
 - [ ] **Intel Mac** (Milestone 8): the x86_64 build runs and transfers files. CI runs on Apple silicon.
+
+## Android
+
+Milestone 9 part 1 was built and run on emulators (Android 16, and Android 10 for the device tests). Files went both ways with `passa-cli`, but an emulator sits behind its own network, so discovery and the camera were never tried.
+
+- [ ] **Discovery on Wi-Fi** (Milestone 9): a real phone finds the Windows app and passa-cli by itself and they find it, without typing an address. That checks the multicast lock and mDNS on a real Wi-Fi network.
+- [ ] **Scanning a QR code** (Milestone 9): the phone scans the Windows app's code with the camera, pairs, and the device shows as trusted. After "Don't allow" for the camera, the scan screen explains how to allow it.
+- [ ] **Not on Wi-Fi** (Milestone 9): with Wi-Fi off the home screen says so and "Open Wi-Fi settings" opens the Wi-Fi panel; turning Wi-Fi on finds devices again. With the phone's hotspot on, a laptop on the hotspot can send to it.
+- [ ] **Sending a folder** (Milestone 9): a folder from the Files app and one from an SD card or USB drive arrive with their subfolders.
+- [ ] **Keystore on real hardware** (Milestone 9): the identity (device code) survives closing Passa, restarting the phone and updating the app; clearing the app's data makes a new one.
+- [ ] **Android 10** (Milestone 9): the minimum version installs, receives into Downloads › Passa and sends picked files. CI runs the device tests on an Android 10 emulator.
+- [ ] **Samsung and other makers** (Milestone 9): received files show in the maker's own Files app under Download › Passa, and "Open Downloads" opens something useful.
+- [ ] **Android 17 local network protection** (Milestone 9): with the "Nearby devices" permission refused, Passa explains what's wrong instead of finding nothing. Check once Android 17 enforces it.

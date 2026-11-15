@@ -1,5 +1,5 @@
-// The Android side of Passa. For now it holds only :core, the Kotlin
-// bindings for the Rust library; the app module comes in Milestone 9.
+// The Android side of Passa: :core holds the Kotlin bindings for the Rust
+// library, :app is the Passa app (roadmap.md, Milestone 9).
 pluginManagement {
     repositories {
         google()
@@ -17,4 +17,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Passa"
-include(":core")
+include(":core", ":app")

@@ -136,7 +136,7 @@ Then, in three parts:
 
 **Decisions to confirm later.** Part 3 needed values the docs hadn't decided, so these are defaults. Each is repeated in the app milestone where it must be settled.
 
-- **Minimum OS versions:** Android 8.0 (API 26), macOS 13, iOS 16. Lower versions mean more users but less platform support (e.g. the Android pending-download flag needs API 29; a lower minSdk needs another way to hide incomplete files). Set in `scripts/build-android.sh` (`MIN_SDK`) and `platforms/android/core/build.gradle.kts` (`minSdk`); `scripts/build-apple.sh` (deployment targets) and `platforms/apple/PassaCore/Package.swift` (`platforms`). Each pair must match.
+- **Minimum OS versions:** Android 10 (API 29, decided in Milestone 9; was API 26), macOS 13, iOS 16. Lower versions mean more users but less platform support (e.g. the Android pending-download flag needs API 29; a lower minSdk needs another way to hide incomplete files). Set in `scripts/build-android.sh` (`MIN_SDK`) and `platforms/android/core/build.gradle.kts` (`minSdk`); `scripts/build-apple.sh` (deployment targets) and `platforms/apple/PassaCore/Package.swift` (`platforms`). Each pair must match.
 - **Package and bundle IDs:** the Kotlin package and Android namespace are `app.passa.core`, a placeholder until the project has a domain. The Android application ID and the Apple bundle IDs (Milestones 8–10) should use the same prefix, and they can't change after the first store release. Set in `crates/passa-ffi/uniffi.toml` (`package_name`), the Gradle `namespace`, and the test source folder `platforms/android/core/src/test/kotlin/app/passa/core`.
 
 **UniFFI version:** `uniffi-bindgen-cs` lags behind new UniFFI releases, so the workspace pins `uniffi` to a version it supports (architecture.md §9).
@@ -233,15 +233,36 @@ Minimum macOS 13 Ventura, decided 2026-11-15. The bundle ID `app.passa.mac` uses
 
 #### Milestone 9: Android (Kotlin / Compose)
 
-- [ ] Run the binding tests on an Android emulator or device (Milestone 6 only ran them on a desktop JVM), as instrumented tests in CI.
-- [ ] Confirm the minimum Android version (API 26 for now; MediaStore pending entries need API 29) and replace the placeholder package `app.passa.core` before choosing the application ID (Milestone 6, "Decisions to confirm later").
-- [ ] App with the core features above.
-- [ ] `StorageProvider` using SAF for sending and MediaStore Downloads (pending entries) for receiving.
-- [ ] `SecretStore` using an Android Keystore-wrapped key.
-- [ ] Multicast lock while discovering.
-- [ ] Foreground service during transfers.
-- [ ] Runtime permissions (nearby Wi-Fi devices or location depending on API level, notifications).
-- [ ] Share target (`ACTION_SEND`).
+Started 2026-11-15, before Milestone 8 parts 2 and 3: those wait until someone has run the macOS app on a Mac.
+
+- [x] Minimum Android version: **API 29, Android 10 (decided 2026-11-15)**, so received files use MediaStore pending entries with no second storage path for Android 8 and 9.
+- [x] Package and application ID: **keep the `app.passa` placeholder (decided 2026-11-15)**, like macOS, and settle it with the others before the first store release (Milestone 12). The app is `app.passa.android`.
+
+Built on Windows with emulators; what needs a real phone is on [docs/release-tests.md](docs/release-tests.md).
+
+**Part 1: the app and core features**
+
+- [x] `app.passa.logic`, the app logic: the model fed by the core's events, the wording for every way a transfer ends and number formatting, ported from PassaKit with the same words. No Android in it, so it's tested on the JVM with two cores on loopback, like the Swift and C# tests.
+- [x] App with the core features above, in Compose with Material 3, following the Android boards on the design canvas: the device list with transfers and the receiving switch, the offer sheet, verification codes, pairing by QR code (this phone's code, and scanning another's) or address, settings, trusted and blocked devices, the welcome screen, and "not on Wi-Fi". Ember theme in light and dark, no dynamic color (branddesign.md §7).
+- [x] `StorageProvider` using SAF for sending (files, and folders walked by the app) and MediaStore Downloads with pending entries for receiving. A folder that exists already gets a number, like the built-in storage; pending files left by a crash are deleted at startup.
+- [x] Received files go to **Downloads › Passa, with no setting to change it (decided 2026-11-15)**. Another folder would need SAF writes, which are slow and don't show in the Downloads app.
+- [x] `SecretStore` using an Android Keystore-wrapped key (AES-GCM), in storage that's never backed up or moved to a new phone. If the Keystore key is lost, the identity starts over rather than failing at every launch.
+- [x] Multicast lock while Passa is on screen; network changes rediscover.
+- [x] Runtime permissions: "Nearby devices" and notifications on Android 13 and later, asked on the welcome screen. **No Location permission on older versions (decided 2026-11-15)**: mDNS doesn't need it, so the welcome board's note about Location doesn't apply. The camera is asked for only when scanning.
+- [x] Adaptive launcher icon with a themed (monochrome) layer, drawn from the arc mark.
+- [x] Run the binding tests on an Android emulator (Milestone 6 only ran them on a desktop JVM), as instrumented tests in CI, with the Keystore and MediaStore tests. Two cores send to each other on the device, since there's no passa-cli there. CI runs them on Android 10, the oldest supported version.
+- [x] CI builds the APK and runs the app logic tests.
+- [x] Fixed in the core, for every app: offer prompts and results counted folders as files ("4 files" for a folder of 3 photos). The core now tells apps about files only, in `OfferSummary.file_count`, `SendStarted`, `Completed` and `FileFinished`. The wire protocol is unchanged: its `total_count` and result counts still include folders. passa-cli says "3 files" instead of "5 items".
+- [ ] Confirm part 1 passes on GitHub.
+
+**Part 2: background**
+
+- [ ] Foreground service during transfers, holding the multicast lock and showing progress with Cancel (design canvas: "Android: notifications").
+- [ ] Notifications for offers (Accept, Decline, Trust…) and finished transfers. `AppModel` has `onOfferArrived`, `onOfferClosed` and `onTransferEnded` for them.
+
+**Part 3: share target**
+
+- [ ] Share target (`ACTION_SEND`, `ACTION_SEND_MULTIPLE`): pick a device and send (design canvas: "Android: share target").
 
 #### Milestone 10: iOS (SwiftUI)
 

@@ -22,7 +22,7 @@
 set -euo pipefail
 
 # Must match minSdk in platforms/android/core/build.gradle.kts.
-MIN_SDK=26
+MIN_SDK=29
 
 release=false
 host_only=false

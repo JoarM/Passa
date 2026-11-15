@@ -26,13 +26,18 @@ claude.ai artifact: https://claude.ai/artifact/C4uDnRT53k3q3QxcANnf9G
 |---|---|
 | 0–6: foundations, protocol, identity, transport, discovery, engine and CLI, bindings | Done |
 | 7: Windows app (WinUI 3) | Done: app, tray and background, MSIX package with "Send with Passa" in Explorer |
-| 8: macOS app (SwiftUI) | Part 1 done and passing CI on `8c29560`. Parts 2 and 3 to do |
-| 9: Android, 10: iOS, 11: Hardening, 12: Release | Not started |
+| 8: macOS app (SwiftUI) | Part 1 done and passing CI on `8c29560`. Parts 2 and 3 wait until the app has been run on a Mac |
+| 9: Android app (Compose) | Part 1 built and run on emulators (2026-11-15); waiting for CI. Parts 2 and 3 to do |
+| 10: iOS, 11: Hardening, 12: Release | Not started |
 
-The last commit on master passes every CI job. The roadmap tick for Milestone 8
-part 1 passing CI is committed with this file.
+## Next up: Milestone 9, parts 2 and 3
 
-## Next up: Milestone 8, part 2
+Android came before the rest of Milestone 8 because this machine is Windows:
+an Android app can be built, run and tested here, a Mac app can't. See
+roadmap.md, Milestone 9, for part 2 (foreground service and notifications) and
+part 3 (share target).
+
+## Later: Milestone 8, part 2
 
 From roadmap.md:
 
@@ -61,7 +66,9 @@ Then part 3: the Share menu extension, and how it hands files to the app.
     wording, formatting, Keychain secret store. Tested with two cores on loopback.
   - `macOS/`: the SwiftUI app. `project.yml` describes the Xcode project;
     XcodeGen generates `Passa.xcodeproj`, which isn't committed.
-- `platforms/android/`: the Kotlin bindings (the app comes in Milestone 9).
+- `platforms/android/`: `:core` (Kotlin bindings) and `:app` (the Compose app;
+  `app.passa.logic` is its app logic, `app.passa.platform` the Keystore,
+  MediaStore and SAF pieces).
 - `scripts/`: build scripts per platform, icon drawing, Windows packaging.
 
 The macOS app's logic mirrors the Windows app's (`MainViewModel.cs`,
@@ -89,6 +96,24 @@ scripts/build-macos-app.sh --skip-core       # Passa.app in target/xcode/Build/P
 To work in Xcode: `cd platforms/apple && xcodegen`, then open `Passa.xcodeproj`.
 Edit `project.yml` rather than the project, since it's regenerated.
 
+**Android** (JDK 17, the Android SDK with NDK, `cargo install cargo-ndk`;
+`JAVA_HOME` and `ANDROID_HOME` set). From Git Bash:
+
+```sh
+scripts/build-android.sh                     # libraries for all ABIs, Kotlin bindings
+cd platforms/android
+./gradlew :core:testDebugUnitTest :app:testDebugUnitTest   # JVM tests
+./gradlew :app:installDebug                  # onto a running emulator or phone
+./gradlew :core:connectedDebugAndroidTest :app:connectedDebugAndroidTest  # device tests
+```
+
+The Windows machine has emulators `passa-api36` and `passa-api29`
+(`emulator -avd passa-api36`). An emulator sits behind its own network: it
+reaches this PC's loopback as `10.0.2.2`, but the PC can't reach it. To send
+*to* the app, build passa-cli for it (`cargo ndk -t x86_64 --platform 29 build
+-p passa-cli`), `adb push` it to `/data/local/tmp`, and run it there against
+`127.0.0.1:47470`. In Git Bash, set `MSYS_NO_PATHCONV=1` for adb paths.
+
 **Rust**: `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`.
 
 ## If the new device is a Mac
@@ -108,13 +133,11 @@ Windows app ↔ macOS app test.
 - **Bundle and package ID prefix:** `app.passa` is a placeholder until the
   project has a domain. IDs can't change after the first store release
   (roadmap.md, Milestone 12).
-- **Minimum Android version:** API 26 for now; MediaStore pending entries need
-  API 29 (Milestone 9).
 - **Code signing:** a Windows code-signing certificate and an Apple Developer
   ID (Milestone 12). Until then Windows uses the self-signed "CN=Passa
   Development" certificate and the Mac build is signed to run locally only.
 
-Decided recently: minimum macOS 13 (2026-11-15); the Windows firewall rule
+Decided recently: minimum Android 10, API 29 (2026-11-15); minimum macOS 13 (2026-11-15); the Windows firewall rule
 covers domain and private networks; the classic Windows "Send to" submenu was
 dropped in favour of "Send with Passa".
 
