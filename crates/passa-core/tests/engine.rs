@@ -218,16 +218,17 @@ fn prompt_accept_and_receive() {
     assert_eq!(offered, id);
     assert_eq!(summary.sender, alice.id());
     assert_eq!(summary.sender_name, "Alice");
-    assert_eq!(summary.file_count, 5);
+    // Three files; the two folders (Holiday, Holiday/notes) aren't counted.
+    assert_eq!(summary.file_count, 3);
     assert_eq!(summary.total_size, 300_000 + 5 + 5);
     assert_eq!(summary.names, ["Holiday", "readme.txt"]);
     bob.core().respond_to_offer(id, true);
 
     let (sent, outcome) = alice.until_finished(id);
-    assert_eq!(outcome, completed(5));
+    assert_eq!(outcome, completed(3));
     assert!(sent.iter().any(|e| matches!(
         e,
-        Event::SendStarted { file_count: 5, skipped, .. } if skipped.is_empty()
+        Event::SendStarted { file_count: 3, skipped, .. } if skipped.is_empty()
     )));
     assert!(
         sent.iter()
@@ -244,7 +245,7 @@ fn prompt_accept_and_receive() {
     assert_eq!(last_progress, Some((300_010, 300_010)));
 
     let (received, outcome) = bob.until_finished(id);
-    assert_eq!(outcome, completed(5));
+    assert_eq!(outcome, completed(3));
     let finished: Vec<&str> = received
         .iter()
         .filter_map(|e| match e {
@@ -254,7 +255,8 @@ fn prompt_accept_and_receive() {
             _ => None,
         })
         .collect();
-    assert_eq!(finished.len(), 5);
+    // One per file: folders get no FileFinished.
+    assert_eq!(finished.len(), 3);
     assert!(finished.contains(&"Holiday/notes/day1.txt"));
     assert_eq!(
         fs::read(bob.inbox().join("Holiday/notes/day1.txt")).unwrap(),
@@ -349,8 +351,8 @@ fn verified_trust_auto_accepts_and_survives_a_restart() {
         matches!(e, Event::VerificationFinished { matched: true, .. })
     });
     bob.core().respond_to_offer(id, true);
-    assert_eq!(bob.until_finished(id).1, completed(5));
-    assert_eq!(alice.until_finished(id).1, completed(5));
+    assert_eq!(bob.until_finished(id).1, completed(3));
+    assert_eq!(alice.until_finished(id).1, completed(3));
 
     // Trust is one way: Alice doesn't trust Bob.
     assert!(alice.core().trusted_devices().is_empty());
@@ -573,7 +575,7 @@ fn qr_code_pairing_trusts_the_receiver() {
         .unwrap();
     bob.incoming();
     bob.core().respond_to_offer(id, true);
-    assert_eq!(alice.until_finished(id).1, completed(5));
+    assert_eq!(alice.until_finished(id).1, completed(3));
 
     assert!(matches!(
         alice.core().connect_uri("passa://connect?v=9", false),

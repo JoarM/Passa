@@ -142,13 +142,14 @@ fn send_to_a_listener() {
         "{stdout}\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(stdout.contains("Offering 5 items"), "{stdout}");
-    assert!(stdout.contains("Completed: 5 items"), "{stdout}");
+    // Three files; the folders Album and Album/sub aren't counted.
+    assert!(stdout.contains("Offering 3 files"), "{stdout}");
+    assert!(stdout.contains("Completed: 3 files"), "{stdout}");
 
     // The listener showed the offer with the sender's name, then exited.
     let offer = listener.wait_for("Sender (");
-    assert!(offer.contains("wants to send 5 items"), "{offer}");
-    listener.wait_for("Completed: 5 items");
+    assert!(offer.contains("wants to send 3 files"), "{offer}");
+    listener.wait_for("Completed: 3 files");
     assert!(listener.exit_success());
 
     assert_eq!(fs::read(inbox.join("Album/a.txt")).unwrap(), b"alpha");
@@ -242,7 +243,7 @@ fn verify_and_trust_at_the_prompt() {
     };
 
     let sender = send();
-    listener.wait_for("wants to send 1 items");
+    listener.wait_for("wants to send 1 file,");
     listener.answer("v");
     let line = listener.wait_for("Verification code: ");
     let code = line.rsplit(' ').next().unwrap().to_owned();
@@ -250,7 +251,7 @@ fn verify_and_trust_at_the_prompt() {
     listener.answer("y");
     listener.wait_for("Trusted.");
     listener.answer("y");
-    listener.wait_for("Completed: 1 items");
+    listener.wait_for("Completed: 1 file");
 
     let output = sender.wait_with_output().unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);

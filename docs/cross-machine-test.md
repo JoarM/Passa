@@ -53,7 +53,7 @@ Swap the roles (listen on the Mac, `devices` on Windows) and fill in the same ta
 passa-cli send "Test PC" ~/Pictures/some-photo.jpg ~/Documents/some-folder
 ```
 
-On Windows the offer is shown with the sender's name, short fingerprint, item count and size. Answer `y`. Both sides should show progress and then `Completed: N items`.
+On Windows the offer is shown with the sender's name, short fingerprint, file count and size. Answer `y`. Both sides should show progress and then `Completed: N files`.
 
 **(both)** Compare a file's hash on each side:
 

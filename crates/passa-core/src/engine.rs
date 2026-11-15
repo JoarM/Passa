@@ -13,7 +13,7 @@ use passa_discovery::peer::clean_name;
 use passa_discovery::{Discovery, DiscoveryConfig, ExternalPeer, LocalDevice, Peer, PeerChange};
 use passa_identity::{Fingerprint, Identity};
 use passa_protocol::codes::CloseCode;
-use passa_protocol::offer::ValidatedOffer;
+use passa_protocol::offer::{Kind, ValidatedOffer, kind as offer_kind};
 use passa_protocol::proto::{CancelReason, DeclineReason, OfferStatus};
 use passa_protocol::session::{Decision, LocalInfo, Outcome, SessionEvent, Side};
 use passa_storage::{FsStorage, StorageProvider, names::fits_in_free_space};
@@ -120,6 +120,11 @@ struct Transfer {
     prompt_pending: bool,
     total_size: u64,
     paths: HashMap<u32, String>,
+    /// Entry IDs of the offer's folders. The protocol gives every entry a
+    /// result, but the user is told about files.
+    directories: HashSet<u32>,
+    files_succeeded: u32,
+    files_failed: u32,
     meter: ProgressMeter,
     /// The local user asked to verify and should confirm.
     local_verification: bool,
@@ -138,6 +143,9 @@ impl Transfer {
             prompt_pending: false,
             total_size: 0,
             paths: HashMap::new(),
+            directories: HashSet::new(),
+            files_succeeded: 0,
+            files_failed: 0,
             meter: ProgressMeter::new(Instant::now()),
             local_verification: false,
         }
@@ -850,6 +858,7 @@ impl Engine {
         transfer.prep = None;
         transfer.total_size = built.total_size();
         transfer.paths = built.paths.clone();
+        transfer.directories = built.directories();
         let event = Event::SendStarted {
             transfer: transfer.id.unwrap_or_default(),
             device: transfer.device,
@@ -898,12 +907,25 @@ impl Engine {
                 }
             }
             SessionEvent::FileFinished { entry_id, failure } => {
-                if let Some(transfer) = self.transfers.get(&key).filter(|t| t.visible) {
-                    self.emit(Event::FileFinished {
+                let Some(transfer) = self.transfers.get_mut(&key) else {
+                    return;
+                };
+                // A folder's result isn't a file's: the files in it have their own.
+                if transfer.directories.contains(&entry_id) {
+                    return;
+                }
+                if failure.is_some() {
+                    transfer.files_failed += 1;
+                } else {
+                    transfer.files_succeeded += 1;
+                }
+                if transfer.visible {
+                    let event = Event::FileFinished {
                         transfer: transfer.id.unwrap_or_default(),
                         path: transfer.paths.get(&entry_id).cloned().unwrap_or_default(),
                         error: failure,
-                    });
+                    };
+                    self.emit(event);
                 }
             }
             SessionEvent::VerificationStarted { code, requested_by } => {
@@ -1003,6 +1025,12 @@ impl Engine {
             .iter()
             .map(|e| (e.entry_id, e.path.clone()))
             .collect();
+        transfer.directories = offer
+            .entries()
+            .iter()
+            .filter(|e| offer_kind(e) == Kind::Directory)
+            .map(|e| e.entry_id)
+            .collect();
         transfer.visible = true;
         transfer.meter = ProgressMeter::new(Instant::now());
         if trust == TrustState::Trusted {
@@ -1038,9 +1066,12 @@ impl Engine {
             }
         }
         let outcome = match outcome {
-            Outcome::Completed { succeeded, failed } => {
-                TransferOutcome::Completed { succeeded, failed }
-            }
+            // The protocol counts every entry, folders too; the user is told
+            // about files. Every entry has a result by now.
+            Outcome::Completed { .. } => TransferOutcome::Completed {
+                succeeded: transfer.files_succeeded,
+                failed: transfer.files_failed,
+            },
             Outcome::Declined {
                 status: OfferStatus::InvalidOffer,
                 ..
@@ -1134,7 +1165,7 @@ fn summarize(sender: Fingerprint, sender_name: String, offer: &ValidatedOffer) -
     OfferSummary {
         sender,
         sender_name,
-        file_count: offer.total_count() as u64,
+        file_count: offer.file_count() as u64,
         total_size: offer.total_size(),
         names,
     }

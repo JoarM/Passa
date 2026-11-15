@@ -1,6 +1,6 @@
 //! Building an offer from the items the user picked.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use passa_protocol::limits::MAX_MESSAGE_SIZE;
@@ -28,8 +28,25 @@ impl BuiltOffer {
         self.request.offer.total_size
     }
 
+    /// The files, without folders (the offer's `total_count` has both).
     pub(crate) fn file_count(&self) -> u64 {
-        u64::from(self.request.offer.total_count)
+        self.request
+            .offer
+            .entries
+            .iter()
+            .filter(|e| e.kind == EntryKind::File as i32)
+            .count() as u64
+    }
+
+    /// Entry IDs of the folders, whose results aren't files.
+    pub(crate) fn directories(&self) -> HashSet<u32> {
+        self.request
+            .offer
+            .entries
+            .iter()
+            .filter(|e| e.kind == EntryKind::Directory as i32)
+            .map(|e| e.entry_id)
+            .collect()
     }
 }
 
@@ -208,7 +225,9 @@ mod tests {
             ]
         );
         assert_eq!(built.total_size(), 3 + 2 + 5 + 1);
-        assert_eq!(built.file_count(), 5);
+        // "Trip" is a folder: four files.
+        assert_eq!(built.file_count(), 4);
+        assert_eq!(built.directories(), HashSet::from([1]));
         // Platform sources are opened later, so a missing one isn't noticed
         // here: it fails when its turn comes.
         assert_eq!(built.request.sources.len(), 4);

@@ -23,6 +23,14 @@ pub fn size(bytes: u64) -> String {
     }
 }
 
+/// "1 file", "3 files". Folders aren't counted, only the files in them.
+pub fn files(count: impl Into<u64>) -> String {
+    match count.into() {
+        1 => "1 file".to_owned(),
+        n => format!("{n} files"),
+    }
+}
+
 pub fn device_type(device_type: DeviceType) -> &'static str {
     match device_type {
         DeviceType::Desktop => "desktop",
@@ -93,9 +101,12 @@ pub fn outcome(outcome: &TransferOutcome) -> String {
         TransferOutcome::Completed {
             succeeded,
             failed: 0,
-        } => format!("Completed: {succeeded} items"),
+        } => format!("Completed: {}", files(*succeeded)),
         TransferOutcome::Completed { succeeded, failed } => {
-            format!("Completed with errors: {succeeded} items, {failed} failed")
+            format!(
+                "Completed with errors: {}, {failed} failed",
+                files(*succeeded)
+            )
         }
         TransferOutcome::Declined { status, reason } => match status {
             OfferStatus::Busy => format!("Busy: {}", decline_reason(*reason)),
@@ -142,7 +153,7 @@ mod tests {
                 succeeded: 3,
                 failed: 0
             }),
-            "Completed: 3 items"
+            "Completed: 3 files"
         );
         assert_eq!(
             outcome(&TransferOutcome::Declined {

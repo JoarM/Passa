@@ -113,6 +113,7 @@ pub struct TrustedDevice {
 pub struct OfferSummary {
     pub sender: DeviceId,
     pub sender_name: String,
+    /// Files only: folders aren't counted, the files in them are.
     pub file_count: u64,
     pub total_size: u64,
     /// The first few top-level names, e.g. "Photos" for a folder.
@@ -128,7 +129,8 @@ pub enum Direction {
 /// How a transfer ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TransferOutcome {
-    /// Every file has a result; some may have failed.
+    /// Every file has a result; some may have failed. Counts files, not
+    /// folders (the protocol's own counts include folders).
     Completed {
         succeeded: u32,
         failed: u32,
@@ -221,6 +223,7 @@ pub enum Event {
     SendStarted {
         transfer: TransferId,
         device: DeviceId,
+        /// Files only, without folders.
         file_count: u64,
         total_size: u64,
         skipped: Vec<String>,
@@ -233,6 +236,7 @@ pub enum Event {
         bytes_total: u64,
         bytes_per_sec: u64,
     },
+    /// One file is done, intact or not. Folders get no event.
     FileFinished {
         transfer: TransferId,
         /// The path from the offer.

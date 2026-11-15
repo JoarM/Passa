@@ -105,8 +105,17 @@ impl ValidatedOffer {
         self.total_size
     }
 
+    /// Every entry, folders included: what `total_count` says on the wire.
     pub fn total_count(&self) -> usize {
         self.entries.len()
+    }
+
+    /// The files, without folders: what the user is told.
+    pub fn file_count(&self) -> usize {
+        self.entries
+            .iter()
+            .filter(|e| kind(e) == Kind::File)
+            .count()
     }
 
     /// Converts back into the wire message.
@@ -257,6 +266,7 @@ pub(crate) mod tests {
         .unwrap();
         assert_eq!(validated.total_size(), 150);
         assert_eq!(validated.total_count(), 5);
+        assert_eq!(validated.file_count(), 3);
         assert_eq!(validated.entry(5).unwrap().path, "Photos/Nested/b.jpg");
         assert!(validated.entry(6).is_none());
         assert!(has_data(validated.entry(2).unwrap()));

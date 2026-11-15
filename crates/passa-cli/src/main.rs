@@ -446,7 +446,8 @@ impl Node {
                     ..
                 } if transfer == id => {
                     println!(
-                        "Offering {file_count} items ({}) to {}...",
+                        "Offering {} ({}) to {}...",
+                        format::files(file_count),
                         format::size(total_size),
                         self.name_of(&device)
                     );
@@ -665,10 +666,10 @@ impl Progress {
 
 fn print_offer(offer: &OfferSummary) {
     println!(
-        "{} ({}) wants to send {} items, {}:",
+        "{} ({}) wants to send {}, {}:",
         offer.sender_name,
         offer.sender.short(),
-        offer.file_count,
+        format::files(offer.file_count),
         format::size(offer.total_size)
     );
     for name in &offer.names {
