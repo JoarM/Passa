@@ -253,7 +253,7 @@ Built on Windows with emulators; what needs a real phone is on [docs/release-tes
 - [x] Run the binding tests on an Android emulator (Milestone 6 only ran them on a desktop JVM), as instrumented tests in CI, with the Keystore and MediaStore tests. Two cores send to each other on the device, since there's no passa-cli there. CI runs them on Android 10, the oldest supported version.
 - [x] CI builds the APK and runs the app logic tests.
 - [x] Fixed in the core, for every app: offer prompts and results counted folders as files ("4 files" for a folder of 3 photos). The core now tells apps about files only, in `OfferSummary.file_count`, `SendStarted`, `Completed` and `FileFinished`. The wire protocol is unchanged: its `total_count` and result counts still include folders. passa-cli says "3 files" instead of "5 items".
-- [ ] Confirm part 1 passes on GitHub.
+- [x] Confirm part 1 passes on GitHub. Passed on commit `02bd076`, including the first run of the device tests on an Android 10 emulator (after making room on the runner: the emulator's data partition didn't fit).
 
 **Part 2: background**
 
