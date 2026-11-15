@@ -84,7 +84,7 @@ All protocol rules that can be checked without a network (architecture.md §3.2)
 - [x] Confirm part 1 passes on GitHub. Passed on commit `545a869`.
 - [x] `passa-cli` with `listen`, `send` and `devices` commands, plus `info`, `trusted`, `untrust` and `block`. `listen` asks before each offer and can compare verification codes (`v`). Tested end to end by running two `passa-cli` processes, including the verification flow.
 - [x] Confirm part 2 passes on GitHub. Passed on commit `02f4787`.
-- [ ] **Cross-machine test:** transfer large files and folders between Windows and macOS using `passa-cli`, over Wi-Fi and Ethernet. Steps and tables to fill in: [docs/cross-machine-test.md](docs/cross-machine-test.md). **Deferred:** no Mac available yet (2026-11-14). Come back to it before Milestone 7 (Windows app); a Windows-to-Windows run can cover most of it in the meantime.
+- [ ] **Cross-machine test:** transfer large files and folders between Windows and macOS using `passa-cli`, over Wi-Fi and Ethernet. Steps and tables to fill in: [docs/cross-machine-test.md](docs/cross-machine-test.md). **Deferred:** no Mac available yet (2026-11-14). On the list of tests to run before release, [docs/release-tests.md](docs/release-tests.md).
 
 **Done when:** two `passa-cli` nodes on different machines and operating systems find each other and transfer files with the full trust flow, using no platform UI.
 
@@ -194,21 +194,42 @@ Minimum Windows 10 version 2004 (build 19041), decided 2026-11-14; Windows 10 ge
 - [x] "Send with Passa" in Explorer's right-click menu: an `IExplorerCommand` COM class served out of process by Passa itself (`ExplorerCommand.cs`; Explorer never loads .NET). It appears in Windows 11's main menu and in Windows 10's menu. If Passa isn't running, Explorer starts it hidden in the tray. Choosing it opens a compact device picker.
 - [x] Notification activation registered in the package (Windows App SDK app notifications).
 - [x] `scripts/package-windows.ps1` builds the release library and the package, then signs it with `signtool`; `scripts/new-dev-certificate.ps1` makes the self-signed development certificate (CN=Passa Development). CI builds and signs a package on every push, with a throwaway certificate, and keeps it as an artifact with the `.cer` to trust.
-- [ ] Install the package on a PC and check: it installs, the firewall rule appears, "Send with Passa" shows in Explorer (Windows 11 and 10) and opens the picker, notifications open the app. **Checked on Windows 11 (2026-11-15):** installs, the firewall rules appear (Domain and Private), "Send with Passa" works. Still to check: Windows 10, and clicking a notification in the packaged app.
+- [x] Install the package on a PC and check: it installs, the firewall rule appears, "Send with Passa" shows in Explorer (Windows 11 and 10) and opens the picker, notifications open the app. **Checked on Windows 11 (2026-11-15):** installs, the firewall rules appear (Domain and Private), "Send with Passa" works. Windows 10 and clicking a notification in the packaged app are on [docs/release-tests.md](docs/release-tests.md).
 - [x] Settings fixes found while testing: the main panel is rounded on both top corners like the Send page, and the Receiving switch sits on the card's trailing edge (its On/Off text is a separate label, since the switch's own text area kept it off the edge).
 - [x] Classic "Send to" submenu: a packaged app's writes to AppData are redirected, so a shortcut in the `SendTo` folder would be invisible to Explorer. **Dropped (decided 2026-11-15):** "Send with Passa" already covers Windows 10 and 11.
 - [x] Firewall profile: **domain and private networks (decided 2026-11-15)**, since office PCs are usually on domain networks. Public networks stay closed.
-- [ ] Confirm part 3 passes on GitHub.
+- [x] Confirm part 3 passes on GitHub. Passed on commit `4a0d578`, including the first run of the MSIX package job.
 
 #### Milestone 8: macOS (SwiftUI)
 
-- [ ] Confirm the minimum macOS version (macOS 13 for now) and choose the bundle ID prefix (Milestone 6, "Decisions to confirm later").
-- [ ] App with the core features above.
-- [ ] `SecretStore` using the Keychain.
-- [ ] Receive folder saved as a security-scoped bookmark (sandbox).
-- [ ] Local Network permission flow.
-- [ ] Menu bar item.
+Minimum macOS 13 Ventura, decided 2026-11-15. The bundle ID `app.passa.mac` uses the placeholder prefix until the project has a domain (Milestone 12).
+
+**No Mac yet (2026-11-15).** CI compiles the app and runs its logic tests on a macOS runner, but nobody can run it or look at it. Everything that needs a person and a Mac goes on [docs/release-tests.md](docs/release-tests.md).
+
+**Part 1: the app and core features**
+
+- [x] `PassaKit`, a Swift package with the app logic the macOS and iOS apps share: the model fed by the core's events, the wording for every way a transfer ends, number formatting, and the Keychain `SecretStore`. The same behaviour and words as the Windows app, tested in CI with two cores on loopback.
+- [x] The Xcode project, described in `platforms/apple/project.yml` and generated with XcodeGen, so no `.xcodeproj` is hand-edited or committed. `scripts/build-macos-app.sh` builds the library, generates the project and builds the app.
+- [x] App with the core features above, following the macOS boards on the design canvas: devices in a sidebar, the selected device with its transfers and a drop area, the offer sheet, verification codes, pairing by QR code or address, a Settings window, and the welcome screen.
+- [x] Sandboxed, with only the entitlements Passa needs: network client and server, user-selected files, and Downloads.
+- [x] `SecretStore` using the Keychain.
+- [x] Receive folder saved as a security-scoped bookmark (sandbox).
+- [x] Local Network permission flow: the welcome screen explains it before macOS asks, and the device list explains how to turn it on.
+- [x] Placeholder app icon drawn by `scripts/make-apple-icons.ps1`.
+- [x] CI builds the app and runs the `PassaKit` tests.
+- [ ] Confirm part 1 passes on GitHub.
+
+**Part 2: menu bar and background**
+
+- [ ] Menu bar item from the design: receiving on or off, running transfers and recent results, "Open Passa" and "Settings…".
+- [ ] Keeps running in the menu bar when the window closes; optional start at login.
+- [ ] Notifications for offers (Accept and Decline buttons) and finished transfers.
+- [ ] The toss animation on a running transfer (design canvas: "macOS: sending"). Part 1 shows a plain progress card.
+
+**Part 3: Share menu**
+
 - [ ] Share menu extension that picks a device and hands the files to the Passa app (launching it if needed), which sends them and shows progress in the menu bar (architecture.md §6, "macOS share extension"). Choose how the extension reaches the app, e.g. an App Group plus a URL scheme or XPC, and how it keeps access to the shared files in the sandbox.
+- [ ] A signed, notarized build to download needs an Apple Developer ID (Milestone 12). Until then, CI keeps an unsigned build as an artifact.
 
 #### Milestone 9: Android (Kotlin / Compose)
 
@@ -272,7 +293,9 @@ Minimum Windows 10 version 2004 (build 19041), decided 2026-11-14; Windows 10 ge
 ### Milestone 12: Release
 
 - [ ] Code signing and notarization: Windows certificate, Apple Developer ID, Android signing key.
+  - Apple: an Apple Developer ID for signing and notarizing the macOS app, and the final bundle ID prefix (the placeholder is `app.passa`; IDs can't change after the first store release).
   - Windows: buy a code-signing certificate and replace the self-signed "CN=Passa Development" one. The Publisher in `platforms/windows/Passa.App/Package.appxmanifest` must match its subject, and CI signs with it from a secret instead of `scripts/new-dev-certificate.ps1`. (A Microsoft Store release is signed by the Store instead.)
+- [ ] Run every test on [docs/release-tests.md](docs/release-tests.md): checks that need real devices and couldn't be done during development.
 - [ ] Store listings: Microsoft Store, Mac App Store (or notarized direct download), Google Play, App Store.
 - [ ] Privacy policy (no data leaves the local network) and the App Store privacy labels.
 - [ ] Website or project page with downloads.

@@ -32,3 +32,8 @@ local.properties
 # Swift Package Manager
 .build/
 .swiftpm/
+
+# Xcode: the project is generated from platforms/apple/project.yml
+/platforms/apple/Passa.xcodeproj/
+xcuserdata/
+DerivedData/

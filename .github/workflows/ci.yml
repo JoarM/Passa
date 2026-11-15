@@ -189,6 +189,44 @@ jobs:
         working-directory: platforms/apple/PassaCore
         run: swift test
 
+  macos-app:
+    name: macOS app
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      # Generates the Xcode project from platforms/apple/project.yml.
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build the library and generate bindings
+        run: scripts/build-apple.sh --platform macos
+
+      # The model, wording and Keychain store shared by the Apple apps.
+      - name: App logic tests
+        working-directory: platforms/apple/PassaKit
+        run: swift test
+
+      - name: Build the macOS app
+        run: scripts/build-macos-app.sh --skip-core
+
+      # Signed to run locally only: to open it on another Mac, right-click
+      # it and choose Open (no Apple Developer ID yet, Milestone 12).
+      - name: Zip the app
+        run: ditto -c -k --keepParent target/xcode/Build/Products/Debug/Passa.app "${{ runner.temp }}/Passa-macOS.zip"
+
+      - name: Upload the app
+        uses: actions/upload-artifact@v7
+        with:
+          name: passa-macos
+          path: ${{ runner.temp }}/Passa-macOS.zip
+          retention-days: 14
+
   proto:
     name: Protobuf (buf)
     runs-on: ubuntu-latest
