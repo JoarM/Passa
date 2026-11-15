@@ -67,3 +67,14 @@ func tempDir() throws -> URL {
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url
 }
+
+/// Polls `done` until it holds, for state the core changes on its own thread.
+func eventually(_ what: String, _ done: () -> Bool) throws {
+    let deadline = Date().addingTimeInterval(10)
+    while !done() {
+        if Date() > deadline {
+            throw TestError("Timed out waiting for: \(what)")
+        }
+        Thread.sleep(forTimeInterval: 0.025)
+    }
+}

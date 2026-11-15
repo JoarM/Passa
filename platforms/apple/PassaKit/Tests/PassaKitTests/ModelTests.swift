@@ -68,12 +68,13 @@ final class ModelTests: XCTestCase {
         let (sender, receiver, device) = try pair()
         XCTAssertEqual(receiver.thisDeviceName, "Studio PC")
         XCTAssertTrue(receiver.receiveFolder?.hasSuffix("Studio PC-inbox") ?? false)
-        XCTAssertEqual(device.name, "Studio PC")
 
         let notes = try file("Notes.pdf", size: 50_000)
         XCTAssertTrue(sender.send(to: device, paths: [notes]), sender.lastError ?? "")
         let outgoing = sender.transfers[0]
-        XCTAssertEqual(outgoing.title, "Sending to Studio PC")
+        // Found by address: the name arrives with the first transfer, so
+        // until then it's "Device XXXX".
+        XCTAssertEqual(outgoing.title, "Sending to \(device.name)")
         XCTAssertEqual(outgoing.deviceId, device.id)
 
         try pump.pumpUntil("offer prompt") { receiver.currentPrompt != nil }
@@ -92,7 +93,7 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(incoming.detail, "Saved in Studio PC-inbox")
         XCTAssertEqual(incoming.severity, .done)
         XCTAssertEqual(incoming.followUp, .showInFinder)
-        XCTAssertEqual(outgoing.title, "Sent 1 file to Studio PC")
+        XCTAssertEqual(outgoing.title, "Sent 1 file to \(device.name)")
         XCTAssertFalse(sender.hasActiveTransfers)
         XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("Studio PC-inbox/Notes.pdf").path))
     }
@@ -106,7 +107,7 @@ final class ModelTests: XCTestCase {
         receiver.respond(to: receiver.offers[0], accept: false)
         let outgoing = sender.transfers[0]
         try pump.pumpUntil("sender finished") { !outgoing.isActive }
-        XCTAssertEqual(outgoing.title, "Studio PC declined")
+        XCTAssertEqual(outgoing.title, "\(device.name) declined")
         XCTAssertEqual(outgoing.severity, .neutral)
         XCTAssertEqual(receiver.transfers[0].title, "You declined files from Office MacBook")
     }
@@ -150,13 +151,17 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(model.thisDeviceName, "Anna's MacBook")
         model.setReceiving(false)
         XCTAssertFalse(model.receiving)
-        model.refreshThisDevice()
-        XCTAssertFalse(model.receiving)
         let folder = dir.appendingPathComponent("Elsewhere").path
         model.setReceiveFolder(folder)
         XCTAssertEqual(model.receiveFolder, folder)
         XCTAssertEqual(model.shortFingerprint.count, 4)
         XCTAssertTrue(model.fingerprint.hasPrefix(model.shortFingerprint))
+
+        // The core catches up and keeps them.
+        try eventually("the core applied the settings") {
+            model.refreshThisDevice()
+            return model.thisDeviceName == "Anna's MacBook" && !model.receiving && model.receiveFolder == folder
+        }
     }
 
     func testCommandErrorsSetLastError() throws {

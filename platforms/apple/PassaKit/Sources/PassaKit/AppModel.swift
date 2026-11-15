@@ -186,7 +186,9 @@ public final class AppModel: ObservableObject {
             return
         }
         core.setDeviceName(name: name)
-        refreshThisDevice()
+        // The core applies settings on its own thread, so reading them back
+        // now could still give the old value.
+        thisDeviceName = name
     }
 
     public func setReceiving(_ on: Bool) {
@@ -196,7 +198,7 @@ public final class AppModel: ObservableObject {
 
     public func setReceiveFolder(_ path: String) {
         core.setReceiveFolder(path: path)
-        refreshThisDevice()
+        receiveFolder = path
     }
 
     /// Wi-Fi joined, address changed: rediscover.
