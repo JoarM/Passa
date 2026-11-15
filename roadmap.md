@@ -217,7 +217,7 @@ Minimum macOS 13 Ventura, decided 2026-11-15. The bundle ID `app.passa.mac` uses
 - [x] Local Network permission flow: the welcome screen explains it before macOS asks, and the device list explains how to turn it on.
 - [x] Placeholder app icon drawn by `scripts/make-apple-icons.ps1`.
 - [x] CI builds the app and runs the `PassaKit` tests.
-- [ ] Confirm part 1 passes on GitHub.
+- [x] Confirm part 1 passes on GitHub. Passed on commit `8c29560`, after fixing settings changes that briefly showed the old values. The app compiled on the first try; nobody has run it yet (docs/release-tests.md).
 
 **Part 2: menu bar and background**
 
