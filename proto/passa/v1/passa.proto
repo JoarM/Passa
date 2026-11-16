@@ -132,6 +132,8 @@ enum DeclineReason {
   DECLINE_REASON_UNSPECIFIED = 0;
   DECLINE_REASON_USER = 1;
   DECLINE_REASON_TIMEOUT = 2;
+  // Never sent: a blocked sender is answered DECLINE_REASON_USER, so it
+  // can't tell it's blocked (§7.2). Kept so the number isn't reused.
   DECLINE_REASON_BLOCKED = 3;
   DECLINE_REASON_RATE_LIMITED = 4;
 }

@@ -266,7 +266,7 @@ Built on Windows with emulators; what needs a real phone is on [docs/release-tes
 
 - [x] Share target (`ACTION_SEND`, `ACTION_SEND_MULTIPLE`): pick a device and send (design canvas: "Android: share target"). "Passa" in the Share menu opens Passa on the device chooser, which says what's shared ("3 images", with the size). Shared text and links have no file, so Passa says it sends files only.
 - [x] Direct share shortcuts for the four devices sent to most, from any send, so one tap in the share sheet starts sending. Android badges them with Passa's icon. If the device isn't found within 5 seconds, the chooser opens and says so. A blocked device's shortcut goes.
-- [ ] Confirm part 3 passes on GitHub.
+- [x] Confirm part 3 passes on GitHub. Passed on commit `f3a6d5d`.
 
 #### Milestone 10: iOS (SwiftUI)
 
@@ -310,7 +310,7 @@ Built on Windows with emulators; what needs a real phone is on [docs/release-tes
 - [ ] **Network test matrix:** home routers, mesh Wi-Fi, guest networks, networks that block multicast, IPv6-only, and VPNs turned on.
 - [ ] **Reliability:** interrupted transfers (Wi-Fi drop, sleep, app closed) fail cleanly and leave no partial files.
 - [ ] **Security review** of the TLS verifier, trust flow, path validation and rate limits, plus a long fuzzing run.
-- [ ] **Make blocking invisible to the sender** (decided 2026-11-14). Today the engine declines offers from a blocked device with `DECLINE_REASON_BLOCKED` (`crates/passa-core/src/engine.rs`), so the sender's core learns it's blocked, and an instant reply would give it away too. Instead, answer with `DECLINE_REASON_USER` after a short random delay (a few seconds, like a person declining), and keep `Blocked` only in the receiver's own records. Update protocol.md §7 (the trust table) and §11 to match, and test that a blocked sender's outcome looks the same as an ordinary decline.
+- [x] **Make blocking invisible to the sender** (decided 2026-11-14). Done 2026-11-16: a blocked sender gets `DECLINE_REASON_USER` after 2 to 6 seconds, decided before free space is checked; `DECLINE_REASON_BLOCKED` stays in the schema but is never sent. The engine test checks the sender sees an ordinary decline. Today the engine declines offers from a blocked device with `DECLINE_REASON_BLOCKED` (`crates/passa-core/src/engine.rs`), so the sender's core learns it's blocked, and an instant reply would give it away too. Instead, answer with `DECLINE_REASON_USER` after a short random delay (a few seconds, like a person declining), and keep `Blocked` only in the receiver's own records. Update protocol.md §7 (the trust table) and §11 to match, and test that a blocked sender's outcome looks the same as an ordinary decline.
 - [ ] **Usability test:** new users send their first file without instructions in under 10 seconds (mission.md).
 
 **Done when:** every success criterion in mission.md is met on all four platforms.

@@ -407,7 +407,7 @@ fn verified_trust_auto_accepts_and_survives_a_restart() {
 }
 
 #[test]
-fn blocked_devices_are_declined_silently() {
+fn blocked_devices_are_declined_silently_and_invisibly() {
     let (alice, bob) = (Node::new("Alice"), Node::new("Bob"));
     alice.add(&bob);
     bob.core().block_device(alice.id());
@@ -421,17 +421,25 @@ fn blocked_devices_are_declined_silently() {
         )
     });
 
+    let started = Instant::now();
     let id = alice
         .core()
         .send(bob.id(), items(alice.dir.path()))
         .unwrap();
     let (_, outcome) = alice.until_finished(id);
+    // Alice can't tell this from Bob pressing Decline: the same outcome,
+    // after a pause like a person's (protocol.md §11).
     assert_eq!(
         outcome,
         TransferOutcome::Declined {
             status: OfferStatus::Declined,
-            reason: DeclineReason::Blocked
+            reason: DeclineReason::User
         }
+    );
+    assert!(
+        started.elapsed() >= Duration::from_secs(2),
+        "{:?}",
+        started.elapsed()
     );
     // Bob was never told.
     std::thread::sleep(Duration::from_millis(300));

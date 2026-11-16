@@ -33,7 +33,7 @@ No Mac was available while Milestone 8 was built. CI compiled the app and ran it
 
 ## Android
 
-Milestone 9 part 1 was built and run on emulators (Android 16, and Android 10 for the device tests). Files went both ways with `passa-cli`, but an emulator sits behind its own network, so discovery and the camera were never tried.
+[android-windows-test.md](android-windows-test.md) walks through most of these with the Windows app. Milestone 9 part 1 was built and run on emulators (Android 16, and Android 10 for the device tests). Files went both ways with `passa-cli`, but an emulator sits behind its own network, so discovery and the camera were never tried.
 
 - [ ] **Discovery on Wi-Fi** (Milestone 9): a real phone finds the Windows app and passa-cli by itself and they find it, without typing an address. That checks the multicast lock and mDNS on a real Wi-Fi network.
 - [ ] **Scanning a QR code** (Milestone 9): the phone scans the Windows app's code with the camera, pairs, and the device shows as trusted. After "Don't allow" for the camera, the scan screen explains how to allow it.

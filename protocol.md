@@ -270,6 +270,8 @@ Each device stores a local list of trusted devices. Each entry contains: the fin
 | Unknown | The user is asked (§6.3) |
 | Blocked (optional user action) | Declined automatically. The user is not notified. |
 
+A blocked device MUST NOT be able to tell it's blocked. The receiver answers `DECLINED` with `DECLINE_REASON_USER`, as if the user had pressed Decline, after a random pause of 2 to 6 seconds, and before checking anything else about the offer (such as free space). Blocked is recorded only in the receiver's own trust store. `DECLINE_REASON_BLOCKED` is never sent.
+
 A device's name is only for display. **Trust is always based on the fingerprint**, never the name.
 
 ### 7.3 Verification code for marking a device as trusted
@@ -361,6 +363,7 @@ Before accepting, the receiver SHOULD check that `total_size` plus a 1% margin f
 
 - **Confidentiality and integrity:** all traffic after discovery is protected by TLS 1.3. Each file also has an end-to-end BLAKE3 check, which catches errors on disk and bugs.
 - **Discovery leaks metadata:** mDNS and UDP announcements reveal the device name and ID to anyone on the network. Users can turn off receiving, which stops all advertising.
+- **Blocking is invisible:** a blocked sender's offers are declined the way a person would decline them (§7.2), so blocking someone doesn't tell them, and they can't probe whether they're blocked.
 - **Spam and denial of service:** a receiver MUST show at most one pending prompt per sender fingerprint, and SHOULD limit unknown senders to 3 offers per minute. Further offers are automatically answered `BUSY`.
 - **Resource limits:** the 16 MiB message limit, the cap on concurrent streams and the 120 s prompt timeout limit how much memory and time a malicious sender can consume.
 - **Key compromise:** if a device's private key is stolen, an attacker can impersonate it. Users can remove trust for that device. Resetting the app creates a new identity.

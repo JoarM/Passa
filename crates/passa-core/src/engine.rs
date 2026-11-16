@@ -102,6 +102,10 @@ enum Internal {
     },
     PeerChange(PeerChange),
     ManualConnected(Result<(DeviceId, SocketAddr), String>),
+    /// An offer from a blocked device, answered after a pause.
+    DeclineBlocked {
+        key: u64,
+    },
 }
 
 /// One connection, sending or receiving.
@@ -792,6 +796,11 @@ impl Engine {
             }
             Internal::Session { key, event } => self.session_event(key, event),
             Internal::SendReady { key, result } => self.send_ready(key, result),
+            Internal::DeclineBlocked { key } => {
+                if let Some(handle) = self.transfers.get(&key).and_then(|t| t.handle.as_ref()) {
+                    handle.respond(Decision::Decline(DeclineReason::User));
+                }
+            }
             Internal::PeerChange(change) => self.peer_change(change),
             Internal::ManualConnected(Ok((device, address))) => {
                 if device == self.identity.fingerprint() {
@@ -989,11 +998,26 @@ impl Engine {
             .free_space()
             .is_none_or(|free| fits_in_free_space(offer.total_size(), free));
 
+        // A blocked device must not learn it's blocked (protocol.md §7.2,
+        // §11): its offer is declined like a person would, after a pause,
+        // and before anything else about this device (its free space) is
+        // given away.
+        if trust == TrustState::Blocked && !duplicate {
+            let tx = self.internal_tx.clone();
+            let pause = blocked_decline_delay();
+            tokio::spawn(async move {
+                tokio::time::sleep(pause).await;
+                let _ = tx.send(Internal::DeclineBlocked { key });
+            });
+            return;
+        }
+
         let decision = if duplicate {
             Some(Decision::Busy(DeclineReason::Unspecified))
         } else {
             match trust {
-                TrustState::Blocked => Some(Decision::Decline(DeclineReason::Blocked)),
+                // Handled above.
+                TrustState::Blocked => None,
                 _ if !space_ok => Some(Decision::InsufficientSpace),
                 TrustState::Trusted => None,
                 TrustState::Unknown if prompt_open => {
@@ -1206,3 +1230,15 @@ fn receive_folder(settings: &Settings, config: &CoreConfig) -> Option<std::path:
         .clone()
         .or_else(|| config.default_receive_folder.clone())
 }
+
+/// How long a blocked device waits for its decline: 2 to 6 seconds, like a
+/// person reading the offer and saying no.
+fn blocked_decline_delay() -> Duration {
+    use ring::rand::{SecureRandom, SystemRandom};
+    let mut byte = [0u8; 1];
+    let _ = SystemRandom::new().fill(&mut byte);
+    BLOCKED_DECLINE_MIN + (BLOCKED_DECLINE_SPREAD * u32::from(byte[0])) / 255
+}
+
+const BLOCKED_DECLINE_MIN: Duration = Duration::from_secs(2);
+const BLOCKED_DECLINE_SPREAD: Duration = Duration::from_secs(4);
