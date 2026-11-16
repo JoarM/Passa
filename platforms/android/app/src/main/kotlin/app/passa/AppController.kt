@@ -17,6 +17,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.passa.core.CoreConfig
+import app.passa.core.DeviceType
 import app.passa.core.DiscoveryMode
 import app.passa.logic.AppModel
 import app.passa.logic.Wording
@@ -28,8 +29,8 @@ import kotlin.concurrent.thread
 
 /**
  * Owns the model for as long as the app runs, and the Android pieces around
- * it: the first run, the multicast lock discovery needs, and network
- * changes. The screens come and go (rotation, the back button); this stays.
+ * it: the first run, the multicast lock discovery needs, network changes,
+ * and the notifications and foreground service. The screens come and go (rotation, the back button); this stays.
  */
 class AppController(private val app: Application) : DefaultLifecycleObserver {
     private val main = Handler(Looper.getMainLooper())
@@ -39,6 +40,9 @@ class AppController(private val app: Application) : DefaultLifecycleObserver {
         ?.apply { setReferenceCounted(false) }
 
     var model: AppModel? = null
+        private set
+
+    var notifier: Notifier? = null
         private set
 
     /** The core couldn't start (e.g. the Keystore refused): shown instead of the app. */
@@ -71,7 +75,10 @@ class AppController(private val app: Application) : DefaultLifecycleObserver {
                 defaultReceiveFolder = null,
             )
             val secrets = KeystoreSecretStore(File(app.noBackupFilesDir, "secrets"))
-            model = AppModel(config, secrets, storage, SAVED_IN) { work -> main.post { work() } }
+            val model = AppModel(config, secrets, storage, SAVED_IN) { work -> main.post { work() } }
+            this.model = model
+            val thisDevice = if (config.deviceType == DeviceType.TABLET) "this tablet" else "this phone"
+            notifier = Notifier(app, model, { inFront }, thisDevice, ::updateMulticastLock)
         } catch (e: Exception) {
             startupError = Wording.message(e)
         }
@@ -101,8 +108,8 @@ class AppController(private val app: Application) : DefaultLifecycleObserver {
     }
 
     // Discovery only works while the multicast lock is held; it costs
-    // battery, so Passa holds it only while it's on screen. (Milestone 9
-    // part 2: also while a transfer runs in the foreground service.)
+    // battery, so Passa holds it only while it's on screen or a transfer
+    // runs in the foreground service.
 
     override fun onStart(owner: LifecycleOwner) {
         inFront = true
@@ -116,11 +123,13 @@ class AppController(private val app: Application) : DefaultLifecycleObserver {
     override fun onStop(owner: LifecycleOwner) {
         inFront = false
         updateMulticastLock()
+        notifier?.leftScreen()
     }
 
     private fun updateMulticastLock() {
         val lock = multicast ?: return
-        if (started && inFront) lock.acquire() else if (lock.isHeld) lock.release()
+        val needed = started && (inFront || notifier?.keepsRunning == true)
+        if (needed) lock.acquire() else if (lock.isHeld) lock.release()
     }
 
     private fun watchNetwork() {

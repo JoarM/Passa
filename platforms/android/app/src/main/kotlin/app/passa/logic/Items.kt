@@ -86,6 +86,14 @@ class TransferItem(
     var totalSize: ULong = 0uL
     val failedFiles = mutableListOf<FailedFile>()
 
+    /** A received offer the user hasn't answered yet: nothing to keep running for. */
+    var waitingForAnswer: Boolean = false
+        internal set
+    var bytesDone: ULong = 0uL
+        private set
+    var bytesTotal: ULong = 0uL
+        private set
+
     var title by mutableStateOf("")
         private set
     var detail by mutableStateOf("")
@@ -93,6 +101,10 @@ class TransferItem(
     var severity by mutableStateOf(Severity.IN_PROGRESS)
         private set
     var followUp by mutableStateOf(FollowUp.NONE)
+        private set
+
+    /** Declined or cancelled on this device. */
+    var endedByUser: Boolean = false
         private set
 
     /** 0 to 1, or null before the first progress report. */
@@ -103,6 +115,10 @@ class TransferItem(
     var speedText by mutableStateOf("")
         private set
 
+    /** "25 s left", or empty when unknown. */
+    var timeLeftText by mutableStateOf("")
+        private set
+
     init {
         apply(Wording.inProgress(direction, deviceName, what))
     }
@@ -110,9 +126,12 @@ class TransferItem(
     val isActive: Boolean get() = severity == Severity.IN_PROGRESS
 
     internal fun progress(done: ULong, total: ULong, bytesPerSecond: ULong) {
+        bytesDone = done
+        bytesTotal = total
         fraction = if (total == 0uL) null else minOf(1f, (done.toDouble() / total.toDouble()).toFloat())
         progressText = "${Format.size(done)} of ${Format.size(total)}"
         val left = Format.timeLeft(done, total, bytesPerSecond)
+        timeLeftText = left
         speedText = if (left.isEmpty()) Format.speed(bytesPerSecond) else "${Format.speed(bytesPerSecond)} · $left"
     }
 
@@ -121,9 +140,11 @@ class TransferItem(
         detail = text.detail
         severity = text.severity
         followUp = text.followUp
+        endedByUser = text.byUser
         if (text.severity != Severity.IN_PROGRESS) {
             fraction = null
             speedText = ""
+            timeLeftText = ""
         }
     }
 }

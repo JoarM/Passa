@@ -29,6 +29,8 @@ data class TransferText(
     val detail: String,
     val severity: Severity,
     val followUp: FollowUp = FollowUp.NONE,
+    /** The user ended it here (declined, cancelled): no need to tell them. */
+    val byUser: Boolean = false,
 )
 
 /** A file that failed, from a FileFinished event. */
@@ -98,7 +100,7 @@ object Wording {
                     sending -> "You cancelled sending to $device"
                     else -> "You cancelled receiving from $device"
                 }
-                TransferText(title, "", Severity.NEUTRAL)
+                TransferText(title, "", Severity.NEUTRAL, byUser = !outcome.byPeer)
             }
 
             is TransferOutcome.Failed -> failedText(outcome.error, device)
@@ -111,7 +113,7 @@ object Wording {
             return if (reason == DeclineReason.TIMEOUT) {
                 TransferText("Files from $device weren't accepted in time", Format.files(facts.fileCount), Severity.NEUTRAL)
             } else {
-                TransferText("You declined files from $device", Format.files(facts.fileCount), Severity.NEUTRAL)
+                TransferText("You declined files from $device", Format.files(facts.fileCount), Severity.NEUTRAL, byUser = true)
             }
         }
         return when (status) {

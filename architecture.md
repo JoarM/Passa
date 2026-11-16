@@ -416,7 +416,8 @@ Unlike iOS, the macOS Share menu extension doesn't run a core. It shows the devi
 │  │  └─ macOS/                  # the SwiftUI macOS app
 │  └─ android/                   # Gradle project
 │     ├─ core/                   # :core, the Kotlin bindings + .so files, tests
-│     └─ app/                    # :app, the Compose app; app.passa.logic is its app logic, tested on the JVM
+│     └─ app/                    # :app, the Compose app; app.passa.logic is its app logic, tested on the JVM;
+│                                #   Notifier and TransferService are the notifications and foreground service
 └─ scripts/                      # build-windows.ps1 (C#), build-apple.sh (Swift), build-android.sh (Kotlin)
 ```
 

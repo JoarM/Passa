@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The arc mark with its dot on the way across, for the transfer in
+     progress (design canvas: "Android: notifications"). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M16,78 Q50,-10 84,78"
+        android:strokeWidth="10"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5,78 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z M73,78 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z M50,45 a17,17 0 1,0 34,0 a17,17 0 1,0 -34,0 Z" />
+</vector>

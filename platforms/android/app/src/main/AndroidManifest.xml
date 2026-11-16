@@ -20,6 +20,10 @@
     <!-- Asking before files arrive, and transfer progress (Android 13 and later). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Keeping transfers going after leaving Passa (TransferService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
     <!-- Scanning another device's QR code. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature
@@ -50,5 +54,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Runs only while files are sent or received. -->
+        <service
+            android:name=".TransferService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- Accept, Decline and Cancel on notifications. -->
+        <receiver
+            android:name=".NotificationActions"
+            android:exported="false" />
     </application>
 </manifest>

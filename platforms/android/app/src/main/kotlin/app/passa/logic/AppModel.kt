@@ -85,6 +85,18 @@ class AppModel(
     /** An offer was answered or ended elsewhere: remove its notification. */
     var onOfferClosed: ((String) -> Unit)? = null
 
+    /** A verification code to show (for a notification when another device asks). */
+    var onVerificationStarted: ((VerificationPrompt) -> Unit)? = null
+
+    /** The codes with this device were compared: stop showing them. */
+    var onVerificationEnded: ((String) -> Unit)? = null
+
+    /**
+     * A transfer started, was answered or ended (for the foreground service,
+     * which also reads progress while transfers run).
+     */
+    var onTransfersChanged: (() -> Unit)? = null
+
     init {
         val listener = Listener(WeakReference(this), post)
         core = if (storage == null) {
@@ -114,6 +126,13 @@ class AppModel(
 
     fun nameOf(deviceId: String): String =
         devices.firstOrNull { it.id == deviceId }?.name ?: knownNames[deviceId] ?: "the other device"
+
+    /** The offer waiting for an answer, if it still is. */
+    fun offer(transferId: String): OfferPrompt? = offers.firstOrNull { it.transferId == transferId }
+
+    /** Transfers that keep Passa running: everything active except offers nobody has answered yet. */
+    val runningTransfers: List<TransferItem>
+        get() = transfers.filter { it.isActive && !it.waitingForAnswer }.reversed()
 
     fun isTrusted(deviceId: String): Boolean = trustedDevices.any { it.id == deviceId && !it.isBlocked }
 
@@ -163,8 +182,22 @@ class AppModel(
     }
 
     fun respond(offer: OfferPrompt, accept: Boolean) {
-        offers = offers.filter { it.transferId != offer.transferId }
-        attempt { core.respondToOffer(offer.transferId, accept) }
+        respond(offer.transferId, accept)
+    }
+
+    /**
+     * Accept or Decline, by transfer ID (from a notification). An accepted
+     * transfer counts as running straight away, so the foreground service
+     * starts while Android still lets it (the user just answered).
+     */
+    fun respond(transferId: String, accept: Boolean) {
+        offers = offers.filter { it.transferId != transferId }
+        if (attempt { core.respondToOffer(transferId, accept) } && accept) {
+            transfersById[transferId]?.let { item ->
+                item.waitingForAnswer = false
+                onTransfersChanged?.invoke()
+            }
+        }
     }
 
     /** "Trust…" on an offer: compare codes first; the offer comes back afterwards. */
@@ -192,7 +225,12 @@ class AppModel(
     }
 
     fun cancel(item: TransferItem) {
-        attempt { core.cancelTransfer(item.id) }
+        cancel(item.id)
+    }
+
+    /** Cancel, by transfer ID (from the transfer notification). */
+    fun cancel(transferId: String) {
+        attempt { core.cancelTransfer(transferId) }
     }
 
     /** Takes a finished card off the list. */
@@ -279,7 +317,7 @@ class AppModel(
             is Event.IncomingOffer -> {
                 val offer = event.offer
                 knownNames[offer.sender] = offer.senderName
-                val item = transferFor(event.transfer, Direction.RECEIVING, offer.senderName, offer.sender, "Waiting for you to accept")
+                val item = transferFor(event.transfer, Direction.RECEIVING, offer.senderName, offer.sender, "Waiting for you to accept", waitingForAnswer = true)
                 item.fileCount = offer.fileCount
                 item.totalSize = offer.totalSize
                 val prompt = OfferPrompt(
@@ -303,9 +341,13 @@ class AppModel(
                 offersWaitingForTrust.values.removeAll { it.transferId == transfer }
                 onOfferClosed?.invoke(transfer)
                 val item = transfersById[transfer]
-                if (event.accepted && item != null && item.direction == Direction.RECEIVING) {
-                    item.apply(Wording.inProgress(Direction.RECEIVING, item.deviceName, Format.files(item.fileCount)))
+                if (item != null && item.direction == Direction.RECEIVING) {
+                    item.waitingForAnswer = false
+                    if (event.accepted) {
+                        item.apply(Wording.inProgress(Direction.RECEIVING, item.deviceName, Format.files(item.fileCount)))
+                    }
                 }
+                onTransfersChanged?.invoke()
             }
             is Event.SendStarted -> transfersById[event.transfer]?.let { item ->
                 item.fileCount = event.fileCount
@@ -341,11 +383,16 @@ class AppModel(
                 item.apply(Wording.finished(facts, event.outcome))
                 hasActiveTransfers = transfers.any { it.isActive }
                 onTransferEnded?.invoke(item)
+                onTransfersChanged?.invoke()
             }
 
-            is Event.VerificationCode ->
-                verification = VerificationPrompt(event.device, nameOf(event.device), event.code, event.requestedByPeer)
+            is Event.VerificationCode -> {
+                val prompt = VerificationPrompt(event.device, nameOf(event.device), event.code, event.requestedByPeer)
+                verification = prompt
+                onVerificationStarted?.invoke(prompt)
+            }
             is Event.VerificationFinished -> {
+                onVerificationEnded?.invoke(event.device)
                 if (verification?.deviceId == event.device) {
                     verification = null
                 }
@@ -402,10 +449,21 @@ class AppModel(
         transfersById[item.id] = item
         transfers = listOf(item) + transfers
         hasActiveTransfers = true
+        onTransfersChanged?.invoke()
     }
 
-    private fun transferFor(id: String, direction: Direction, deviceName: String, deviceId: String, what: String): TransferItem =
-        transfersById[id] ?: TransferItem(id, direction, deviceName, deviceId, what).also(::add)
+    private fun transferFor(
+        id: String,
+        direction: Direction,
+        deviceName: String,
+        deviceId: String,
+        what: String,
+        waitingForAnswer: Boolean = false,
+    ): TransferItem = transfersById[id]
+        ?: TransferItem(id, direction, deviceName, deviceId, what).also {
+            it.waitingForAnswer = waitingForAnswer
+            add(it)
+        }
 
     /** Moves each event from the core's event thread to the main thread. */
     private class Listener(

@@ -158,6 +158,63 @@ class ModelTest {
         assertEquals(listOf("Erik's Pixel"), receiver.trustedDevices.map { it.name })
     }
 
+    /**
+     * What the notifications use: Accept by transfer ID, an unanswered offer
+     * that doesn't count as running, and the hooks firing as transfers move.
+     */
+    @Test
+    fun notificationsFollowTheTransfer() {
+        val (sender, receiver, device) = pair()
+        var changes = 0
+        val arrived = mutableListOf<String>()
+        val closed = mutableListOf<String>()
+        val ended = mutableListOf<String>()
+        receiver.onTransfersChanged = { changes++ }
+        receiver.onOfferArrived = { arrived.add(it.transferId) }
+        receiver.onOfferClosed = { closed.add(it) }
+        receiver.onTransferEnded = { ended.add(it.id) }
+
+        sender.send(device, listOf(file("Holiday.jpg", 200_000)), "Holiday.jpg")
+        assertEquals(1, sender.runningTransfers.size)
+        pump.pumpUntil("offer") { arrived.isNotEmpty() }
+        val transfer = arrived[0]
+        assertEquals(transfer, receiver.offer(transfer)?.transferId)
+        assertTrue("an unanswered offer keeps nothing running", receiver.runningTransfers.isEmpty())
+        val before = changes
+
+        receiver.respond(transfer, accept = true)
+        assertNull(receiver.offer(transfer))
+        assertEquals("accepted counts as running at once", listOf(transfer), receiver.runningTransfers.map { it.id })
+        assertTrue(changes > before)
+
+        pump.pumpUntil("finished") { ended.isNotEmpty() }
+        assertEquals(listOf(transfer), closed)
+        assertEquals(listOf(transfer), ended)
+        assertTrue(receiver.runningTransfers.isEmpty())
+        pump.pumpUntil("sender finished") { sender.runningTransfers.isEmpty() }
+    }
+
+    @Test
+    fun verificationHooks() {
+        val (sender, receiver, device) = pair()
+        val started = mutableListOf<VerificationPrompt>()
+        val ended = mutableListOf<String>()
+        sender.onVerificationStarted = { started.add(it) }
+        sender.onVerificationEnded = { ended.add(it) }
+
+        // The receiver presses "Trust…": the sender is asked to compare.
+        sender.send(device, listOf(file("Photo.jpg", 1_000)), "Photo.jpg")
+        pump.pumpUntil("offer") { receiver.offers.isNotEmpty() }
+        receiver.trustFromOffer(receiver.offers[0])
+        pump.pumpUntil("code on the sender") { started.isNotEmpty() }
+        assertTrue("asked by the other device", started[0].requestedByPeer)
+        assertEquals(device.id, started[0].deviceId)
+        pump.pumpUntil("receiver's code") { receiver.verification != null }
+        receiver.answerVerification(matched = false)
+        pump.pumpUntil("ended on the sender") { ended.isNotEmpty() }
+        assertEquals(device.id, ended[0])
+    }
+
     /** Scanning a QR code trusts the device straight away (protocol.md §7.4). */
     @Test
     fun scannedCodeTrustsTheDevice() {

@@ -27,10 +27,10 @@ claude.ai artifact: https://claude.ai/artifact/C4uDnRT53k3q3QxcANnf9G
 | 0–6: foundations, protocol, identity, transport, discovery, engine and CLI, bindings | Done |
 | 7: Windows app (WinUI 3) | Done: app, tray and background, MSIX package with "Send with Passa" in Explorer |
 | 8: macOS app (SwiftUI) | Part 1 done and passing CI on `8c29560`. Parts 2 and 3 wait until the app has been run on a Mac |
-| 9: Android app (Compose) | Part 1 done and passing CI on `02bd076`, run on emulators only. Parts 2 and 3 to do |
+| 9: Android app (Compose) | Part 1 done and passing CI on `02bd076`, run on emulators only. Part 2 (background) built and run on an emulator, waiting for CI. Part 3 to do |
 | 10: iOS, 11: Hardening, 12: Release | Not started |
 
-## Next up: Milestone 9, parts 2 and 3
+## Next up: Milestone 9, part 3
 
 Android came before the rest of Milestone 8 because this machine is Windows:
 an Android app can be built, run and tested here, a Mac app can't. See
