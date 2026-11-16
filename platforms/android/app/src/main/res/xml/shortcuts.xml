@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Passa's direct share targets: shortcuts to devices, published by
+     ShareShortcuts. Sharing to one opens MainActivity with the shortcut's ID. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="app.passa.MainActivity">
+        <data android:mimeType="*/*" />
+        <category android:name="app.passa.category.SEND_TO_DEVICE" />
+    </share-target>
+</shortcuts>

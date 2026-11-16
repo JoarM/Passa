@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
+import android.net.Uri
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
@@ -18,12 +19,14 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.passa.core.CoreConfig
 import app.passa.core.DeviceType
+import app.passa.core.Direction
 import app.passa.core.DiscoveryMode
 import app.passa.logic.AppModel
 import app.passa.logic.Wording
 import app.passa.platform.DeviceInfo
 import app.passa.platform.KeystoreSecretStore
 import app.passa.platform.MediaStoreStorage
+import app.passa.platform.ShareShortcuts
 import java.io.File
 import kotlin.concurrent.thread
 
@@ -32,6 +35,13 @@ import kotlin.concurrent.thread
  * it: the first run, the multicast lock discovery needs, network changes,
  * and the notifications and foreground service. The screens come and go (rotation, the back button); this stays.
  */
+/**
+ * Files another app shared with Passa, waiting to be read and sent.
+ *
+ * @param deviceId the device of the direct share shortcut used, if any.
+ */
+data class Share(val uris: List<Uri>, val deviceId: String?)
+
 class AppController(private val app: Application) : DefaultLifecycleObserver {
     private val main = Handler(Looper.getMainLooper())
     private val prefs = app.getSharedPreferences("app", Context.MODE_PRIVATE)
@@ -45,12 +55,18 @@ class AppController(private val app: Application) : DefaultLifecycleObserver {
     var notifier: Notifier? = null
         private set
 
+    var shortcuts: ShareShortcuts? = null
+        private set
+
     /** The core couldn't start (e.g. the Keystore refused): shown instead of the app. */
     var startupError: String? = null
         private set
 
     var firstRunDone by mutableStateOf(prefs.getBoolean(FIRST_RUN_DONE, false))
         private set
+
+    /** A share from another app, until the screens take it. */
+    var share by mutableStateOf<Share?>(null)
 
     /** On Wi-Fi or Ethernet, where other devices can be found. */
     var onLocalNetwork by mutableStateOf(true)
@@ -79,6 +95,17 @@ class AppController(private val app: Application) : DefaultLifecycleObserver {
             this.model = model
             val thisDevice = if (config.deviceType == DeviceType.TABLET) "this tablet" else "this phone"
             notifier = Notifier(app, model, { inFront }, thisDevice, ::updateMulticastLock)
+            val shortcuts = ShareShortcuts(app)
+            this.shortcuts = shortcuts
+            model.onSent = shortcuts::sentTo
+            val notifyEnded = model.onTransferEnded
+            model.onTransferEnded = { item ->
+                notifyEnded?.invoke(item)
+                if (item.direction == Direction.SENDING) {
+                    item.deviceId?.let(model::device)?.let(shortcuts::update)
+                }
+            }
+            model.onBlocked = shortcuts::remove
         } catch (e: Exception) {
             startupError = Wording.message(e)
         }

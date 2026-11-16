@@ -54,6 +54,15 @@ class FormatTest {
     }
 
     @Test
+    fun sharesAreNamedByWhatTheyAre() {
+        assertEquals("Holiday.jpg", Format.sharedWhat(listOf("Holiday.jpg"), listOf("image/jpeg")))
+        assertEquals("3 images", Format.sharedWhat(listOf("a", "b", "c"), listOf("image/jpeg", "image/png", "image/heic")))
+        assertEquals("2 videos", Format.sharedWhat(listOf("a", "b"), listOf("video/mp4", "video/mp4")))
+        assertEquals("2 files", Format.sharedWhat(listOf("a", "b"), listOf("image/jpeg", "application/pdf")))
+        assertEquals("2 files", Format.sharedWhat(listOf("a", "b"), listOf(null, null)))
+    }
+
+    @Test
     fun codesAndPaths() {
         assertEquals("482 913", Format.verificationCode("482913"))
         assertEquals("Passa", Format.lastComponent("/storage/emulated/0/Download/Passa/"))

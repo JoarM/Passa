@@ -97,6 +97,12 @@ class AppModel(
      */
     var onTransfersChanged: (() -> Unit)? = null
 
+    /** Files started on their way to a device (for its share shortcut). */
+    var onSent: ((DeviceItem) -> Unit)? = null
+
+    /** A device was blocked (its share shortcut goes). */
+    var onBlocked: ((String) -> Unit)? = null
+
     init {
         val listener = Listener(WeakReference(this), post)
         core = if (storage == null) {
@@ -164,6 +170,7 @@ class AppModel(
         return try {
             val id = core.send(device.id, items)
             add(TransferItem(id, Direction.SENDING, device.name, device.id, what, items, what))
+            onSent?.invoke(device)
             true
         } catch (e: Exception) {
             lastError = Wording.message(e)
@@ -247,8 +254,13 @@ class AppModel(
     }
 
     fun block(deviceId: String) {
-        attempt { core.blockDevice(deviceId) }
+        if (attempt { core.blockDevice(deviceId) }) {
+            onBlocked?.invoke(deviceId)
+        }
     }
+
+    /** A nearby device by ID, or null. */
+    fun device(deviceId: String): DeviceItem? = devices.firstOrNull { it.id == deviceId }
 
     /** "Connect" on the address screen; returns false (with [lastError] set) if it failed straight away. */
     fun connect(address: String): Boolean {

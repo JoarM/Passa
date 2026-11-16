@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The phone outline on a 24-unit grid, centred in the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.5"
+        android:scaleY="1.5"
+        android:translateX="36"
+        android:translateY="36">
+        <path
+            android:pathData="M9,2 H15 A2,2 0 0 1 17,4 V20 A2,2 0 0 1 15,22 H9 A2,2 0 0 1 7,20 V4 A2,2 0 0 1 9,2 Z M11,18 H13"
+            android:strokeWidth="1.7"
+            android:strokeColor="@color/shortcut_glyph"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

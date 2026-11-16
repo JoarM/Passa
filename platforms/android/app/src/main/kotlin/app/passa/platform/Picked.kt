@@ -6,9 +6,12 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
 import app.passa.core.SendItem
+import app.passa.logic.Format
 
 /** What the user picked to send, ready for the core, and what the card calls it. */
-data class Picked(val items: List<SendItem>, val what: String)
+data class Picked(val items: List<SendItem>, val what: String) {
+    val totalSize: ULong get() = items.sumOf { (it as? SendItem.Handle)?.size ?: 0uL }
+}
 
 /**
  * Turns files and folders from the system picker (the storage access
@@ -23,25 +26,47 @@ data class Picked(val items: List<SendItem>, val what: String)
 object PickedFiles {
     /** Files from ACTION_OPEN_DOCUMENT (one or more). */
     fun files(resolver: ContentResolver, uris: List<Uri>): Picked {
-        val items = uris.mapNotNull { uri ->
-            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE, Document.COLUMN_LAST_MODIFIED), null, null, null)
-                ?.use { cursor ->
-                    if (!cursor.moveToFirst()) {
-                        return@use null
-                    }
-                    val name = cursor.getString(0) ?: uri.lastPathSegment ?: "file"
-                    val size = if (cursor.isNull(1)) sizeByOpening(resolver, uri) else cursor.getLong(1)
-                    val modified = cursor.getColumnIndex(Document.COLUMN_LAST_MODIFIED)
-                        .takeIf { it >= 0 && !cursor.isNull(it) }
-                        ?.let { cursor.getLong(it) }
-                    size?.let { SendItem.Handle(uri.toString(), clean(name), it.toULong(), modified) }
-                }
-        }
+        val items = uris.mapNotNull { handle(resolver, it) }
         val what = when (items.size) {
-            1 -> (items[0] as SendItem.Handle).relativePath
+            1 -> items[0].relativePath
             else -> "${items.size} items"
         }
         return Picked(items, what)
+    }
+
+    /**
+     * Files another app shared (ACTION_SEND, ACTION_SEND_MULTIPLE), from
+     * any content provider. "3 images" when they're all images.
+     */
+    fun shared(resolver: ContentResolver, uris: List<Uri>): Picked {
+        val readable = uris.filter { it.scheme == ContentResolver.SCHEME_CONTENT }
+        val items = readable.mapNotNull { handle(resolver, it) }
+        val types = readable.map { resolver.getType(it) }
+        return Picked(items, Format.sharedWhat(items.map { it.relativePath }, types))
+    }
+
+    private fun handle(resolver: ContentResolver, uri: Uri): SendItem.Handle? = try {
+        // Only the columns every provider has: some throw on others.
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
+            ?.use { cursor ->
+                if (!cursor.moveToFirst()) {
+                    return@use null
+                }
+                val name = cursor.getString(0) ?: uri.lastPathSegment ?: "file"
+                val size = if (cursor.isNull(1)) sizeByOpening(resolver, uri) else cursor.getLong(1)
+                size?.let { SendItem.Handle(uri.toString(), clean(name), it.toULong(), lastModified(resolver, uri)) }
+            }
+    } catch (e: Exception) {
+        // Gone, or the sharing app took back the permission.
+        null
+    }
+
+    /** Document providers know when a file changed; others may not. */
+    private fun lastModified(resolver: ContentResolver, uri: Uri): Long? = try {
+        resolver.query(uri, arrayOf(Document.COLUMN_LAST_MODIFIED), null, null, null)
+            ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+    } catch (e: Exception) {
+        null
     }
 
     /** Every file in a folder from ACTION_OPEN_DOCUMENT_TREE, under the folder's name. */

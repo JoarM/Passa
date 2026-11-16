@@ -260,11 +260,13 @@ Built on Windows with emulators; what needs a real phone is on [docs/release-tes
 - [x] Foreground service during transfers, holding the multicast lock and showing progress with Cancel (design canvas: "Android: notifications"). It's a `dataSync` service that runs only while files are sent or received, not while an offer waits for an answer. Several transfers share one notification with their combined progress.
 - [x] Notifications for offers (Accept, Decline, Trust…) and finished transfers, only while Passa isn't on screen; offers still waiting when Passa leaves the screen move to the shade. Like Windows, a successful send gets no notification, and neither does anything the user declined or cancelled. A code another device asks to compare also gets one. The words are in `app.passa.logic.Notices`, tested on the JVM.
 - [x] **Android only lets an app start a foreground service while it's on screen or just after the user acts on one of its notifications (decided 2026-11-16).** Accept from the notification starts it at once. Files a trusted device sends while Passa is in the background, accepted without asking, show the same notification without the service, and Android may pause Passa until it's opened. Receiving in the background with nothing on screen would need a service running all the time, which Passa doesn't do.
-- [ ] Confirm part 2 passes on GitHub.
+- [x] Confirm part 2 passes on GitHub. Passed on commit `ab7f53e` (the Apple jobs needed a rerun: no macOS runner picked them up in time).
 
 **Part 3: share target**
 
-- [ ] Share target (`ACTION_SEND`, `ACTION_SEND_MULTIPLE`): pick a device and send (design canvas: "Android: share target").
+- [x] Share target (`ACTION_SEND`, `ACTION_SEND_MULTIPLE`): pick a device and send (design canvas: "Android: share target"). "Passa" in the Share menu opens Passa on the device chooser, which says what's shared ("3 images", with the size). Shared text and links have no file, so Passa says it sends files only.
+- [x] Direct share shortcuts for the four devices sent to most, from any send, so one tap in the share sheet starts sending. Android badges them with Passa's icon. If the device isn't found within 5 seconds, the chooser opens and says so. A blocked device's shortcut goes.
+- [ ] Confirm part 3 passes on GitHub.
 
 #### Milestone 10: iOS (SwiftUI)
 

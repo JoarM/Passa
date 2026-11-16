@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -35,9 +36,13 @@ import app.passa.logic.DeviceItem
 import app.passa.logic.Prompt
 import app.passa.platform.Picked
 import app.passa.platform.PickedFiles
+import app.passa.Share
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private enum class Screen { HOME, PAIR, SCAN, ADDRESS, SETTINGS, TRUSTED }
 
@@ -73,6 +78,9 @@ fun PassaRoot(controller: AppController) {
     // files" button, then the chooser sheet).
     var targetId by rememberSaveable { mutableStateOf<String?>(null) }
     var chooserFor by remember { mutableStateOf<Picked?>(null) }
+
+    /** Why the chooser opened instead of sending straight away (a share shortcut's device is away). */
+    var chooserNote by remember { mutableStateOf<String?>(null) }
     fun sendPicked(read: () -> Picked) {
         val id = targetId
         scope.launch {
@@ -83,6 +91,7 @@ fun PassaRoot(controller: AppController) {
             }
             val device = id?.let { wanted -> model.devices.firstOrNull { it.id == wanted } }
             if (id == null) {
+                chooserNote = null
                 chooserFor = picked
             } else if (device == null) {
                 model.lastError = "That device isn't nearby any more."
@@ -96,6 +105,45 @@ fun PassaRoot(controller: AppController) {
     }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         if (tree != null) sendPicked { PickedFiles.folder(context.contentResolver, tree) }
+    }
+
+    // Shared from another app: straight to the shortcut's device, or the chooser.
+    fun sendShared(share: Share) {
+        scope.launch {
+            val picked = withContext(Dispatchers.IO) { PickedFiles.shared(context.contentResolver, share.uris) }
+            if (picked.items.isEmpty()) {
+                model.lastError = if (share.uris.isEmpty()) {
+                    "Passa sends files. Text and links can't be sent."
+                } else {
+                    "None of these files can be sent. They may have been moved or deleted."
+                }
+                return@launch
+            }
+            val wanted = share.deviceId
+            if (wanted != null) {
+                // Opening Passa announces it again: give the device a moment to answer.
+                val device = model.device(wanted) ?: withTimeoutOrNull(SHORTCUT_WAIT_MS) {
+                    snapshotFlow { model.device(wanted) }.filterNotNull().first()
+                }
+                if (device != null) {
+                    model.send(device, picked.items, picked.what)
+                    return@launch
+                }
+                val name = controller.shortcuts?.name(wanted) ?: model.device(wanted)?.name ?: "That device"
+                chooserNote = "$name isn't nearby right now. Choose another device, or try again when it's on."
+            } else {
+                chooserNote = null
+            }
+            chooserFor = picked
+        }
+    }
+    val share = controller.share
+    LaunchedEffect(share) {
+        if (share != null) {
+            controller.share = null
+            home()
+            sendShared(share)
+        }
     }
 
     fun startActivity(intent: Intent) {
@@ -142,6 +190,7 @@ fun PassaRoot(controller: AppController) {
         DeviceChooserSheet(
             picked,
             model.devices,
+            chooserNote,
             onChoose = { device ->
                 chooserFor = null
                 model.send(device, picked.items, picked.what)
@@ -156,6 +205,9 @@ fun PassaRoot(controller: AppController) {
         null -> {}
     }
 }
+
+/** How long a share shortcut waits for its device to be found. */
+private const val SHORTCUT_WAIT_MS = 5_000L
 
 /** Free space where received files go (shared storage). */
 private fun freeSpace(): Long? = try {

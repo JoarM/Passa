@@ -194,6 +194,23 @@ class ModelTest {
         pump.pumpUntil("sender finished") { sender.runningTransfers.isEmpty() }
     }
 
+    /** What the share shortcuts follow: sends, and blocks. */
+    @Test
+    fun sendsAndBlocksAreReported() {
+        val (sender, _, device) = pair()
+        val sent = mutableListOf<String>()
+        val blocked = mutableListOf<String>()
+        sender.onSent = { sent.add(it.id) }
+        sender.onBlocked = { blocked.add(it) }
+
+        sender.send(device, listOf(file("Notes.pdf", 10)), "Notes.pdf")
+        assertEquals(listOf(device.id), sent)
+        assertEquals(device, sender.device(device.id))
+
+        sender.block(device.id)
+        assertEquals(listOf(device.id), blocked)
+    }
+
     @Test
     fun verificationHooks() {
         val (sender, receiver, device) = pair()

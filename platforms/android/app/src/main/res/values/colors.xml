@@ -4,4 +4,7 @@
     <color name="background">#FFF8F5</color>
     <color name="ember">#F2683C</color>
     <color name="ink">#1F1A24</color>
+    <!-- Direct share shortcuts: the device badge of the Android boards. -->
+    <color name="shortcut_background">#FDDCCF</color>
+    <color name="shortcut_glyph">#8F3414</color>
 </resources>

@@ -55,6 +55,22 @@ object Format {
     /** "3 files", "1 file". */
     fun files(count: ULong): String = if (count == 1uL) "1 file" else "$count files"
 
+    /**
+     * What a share is called: the file's name, or "3 images", "2 videos",
+     * "4 files".
+     *
+     * @param types the MIME types, null where unknown.
+     */
+    fun sharedWhat(names: List<String>, types: List<String?>): String {
+        names.singleOrNull()?.let { return it }
+        val count = names.size
+        return when {
+            types.isNotEmpty() && types.all { it?.startsWith("image/") == true } -> "$count images"
+            types.isNotEmpty() && types.all { it?.startsWith("video/") == true } -> "$count videos"
+            else -> files(count.toULong())
+        }
+    }
+
     fun deviceType(type: DeviceType): String = when (type) {
         DeviceType.DESKTOP -> "Desktop"
         DeviceType.LAPTOP -> "Laptop"

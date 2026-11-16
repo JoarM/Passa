@@ -216,16 +216,31 @@ private fun InfoBox(text: String) {
 /** "Send files" without a device yet: files are picked, now pick where they go. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DeviceChooserSheet(picked: Picked, devices: List<DeviceItem>, onChoose: (DeviceItem) -> Unit, onDismiss: () -> Unit) {
+fun DeviceChooserSheet(
+    picked: Picked,
+    devices: List<DeviceItem>,
+    note: String?,
+    onChoose: (DeviceItem) -> Unit,
+    onDismiss: () -> Unit,
+) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(bottom = 24.dp)) {
             Text(
                 "Send ${picked.what} to",
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier
-                    .padding(horizontal = 24.dp, vertical = 8.dp)
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 8.dp)
                     .semantics { heading() },
             )
+            Text(
+                Format.size(picked.totalSize),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp),
+            )
+            if (note != null) {
+                Text(note, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            }
             if (devices.isEmpty()) {
                 Text(
                     "No devices nearby right now.",
