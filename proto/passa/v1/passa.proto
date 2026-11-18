@@ -35,6 +35,10 @@ message Announce {
   // True on startup or when the network changes; peers reply with a unicast
   // Announce that has reply_requested = false.
   bool reply_requested = 6;
+  // True when the device stops advertising (it closes, or receiving is
+  // turned off); peers drop it at once instead of after 90 s. Like an mDNS
+  // goodbye, it's an unauthenticated hint.
+  bool leaving = 7;
 }
 
 enum DeviceType {

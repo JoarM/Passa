@@ -259,7 +259,7 @@ Built on Windows with emulators; what needs a real phone is on [docs/release-tes
 
 - [x] Foreground service during transfers, holding the multicast lock and showing progress with Cancel (design canvas: "Android: notifications"). It's a `dataSync` service that runs only while files are sent or received, not while an offer waits for an answer. Several transfers share one notification with their combined progress.
 - [x] Notifications for offers (Accept, Decline, Trust…) and finished transfers, only while Passa isn't on screen; offers still waiting when Passa leaves the screen move to the shade. Like Windows, a successful send gets no notification, and neither does anything the user declined or cancelled. A code another device asks to compare also gets one. The words are in `app.passa.logic.Notices`, tested on the JVM.
-- [x] **Android only lets an app start a foreground service while it's on screen or just after the user acts on one of its notifications (decided 2026-11-16).** Accept from the notification starts it at once. Files a trusted device sends while Passa is in the background, accepted without asking, show the same notification without the service, and Android may pause Passa until it's opened. Receiving in the background with nothing on screen would need a service running all the time, which Passa doesn't do.
+- [x] **Android only lets an app start a foreground service while it's on screen or just after the user acts on one of its notifications (decided 2026-11-16).** Accept from the notification starts it at once. Files a trusted device sends while Passa is in the background, accepted without asking, show the same notification without the service, and Android may pause Passa until it's opened. Receiving in the background with nothing on screen needs a service running all the time: see "Receive with Passa closed" in part 4.
 - [x] Confirm part 2 passes on GitHub. Passed on commit `ab7f53e` (the Apple jobs needed a rerun: no macOS runner picked them up in time).
 
 **Part 3: share target**
@@ -267,6 +267,20 @@ Built on Windows with emulators; what needs a real phone is on [docs/release-tes
 - [x] Share target (`ACTION_SEND`, `ACTION_SEND_MULTIPLE`): pick a device and send (design canvas: "Android: share target"). "Passa" in the Share menu opens Passa on the device chooser, which says what's shared ("3 images", with the size). Shared text and links have no file, so Passa says it sends files only.
 - [x] Direct share shortcuts for the four devices sent to most, from any send, so one tap in the share sheet starts sending. Android badges them with Passa's icon. If the device isn't found within 5 seconds, the chooser opens and says so. A blocked device's shortcut goes.
 - [x] Confirm part 3 passes on GitHub. Passed on commit `f3a6d5d`.
+
+**Part 4: fixes from the first test on a phone (2026-11-17)**
+
+Found by the Android ↔ Windows test (docs/android-windows-test.md) on an Android 17 phone and a Windows 11 laptop.
+
+- [x] **Devices stayed listed for a while after Passa closed.** mDNS said goodbye, but the UDP sighting lasted until it expired (90 s). Announcements now have a `leaving` flag (protocol.md §3.2): a device that stops advertising sends one, and others drop it at once. Fixed in the core, for every app.
+- [x] **Passa on a phone disappears from other devices as soon as it leaves the screen** (core `set_visible`, not saved). Android pauses Passa there, so it couldn't receive anyway; before, it stayed listed and offers to it failed.
+- [x] **"Receive with Passa closed" (decided 2026-11-17), off by default, in Settings.** Receiving only while Passa was open was too short. With it on, a `connectedDevice` foreground service runs all the time, showing a silent "Ready to receive" notification (its own channel, so it can be hidden) with Turn off. Like the transfer service, it can only start while Passa is on screen: switching it on, or opening Passa after Android stopped it. It doesn't start after the phone restarts until Passa is opened.
+- [x] **The QR scanner's camera covered the text above it**, and had no rounded corners or scan frame. CameraX's default SurfaceView draws outside Compose's clipping; the preview is now a TextureView in a rounded box with the design's Ember corner brackets.
+- [x] **Animations:** screens slide and fade (Material's shared axis); transfer cards and devices animate in, out and when they move; progress bars glide. With "Remove animations" on, screens just change.
+- [x] **Time left changed every second**, which made it hard to read. It now changes at most every 5 s, and between 10 s and a minute it's rounded to 5 s ("About 25 s left"). All apps.
+- [x] **A folder sent from Windows looked like loose files.** The folders were saved (Download/Passa/Album/2024/…), but "Open Downloads" opened the Downloads view, which on many phones lists every download in one flat list. "Open folder" (and Open on the notification) now opens Downloads › Passa in the Files app as a folder, and falls back to the Downloads view.
+- [x] Fixed in passa-cli: sending to an address could go to another device found at the same moment. It now waits for the device at that address.
+- [ ] Confirm part 4 passes on GitHub.
 
 #### Milestone 10: iOS (SwiftUI)
 

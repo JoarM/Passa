@@ -12,6 +12,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +59,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
@@ -309,11 +315,13 @@ fun ScanScreen(model: AppModel, onPaired: () -> Unit, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (allowed) {
+                val shape = RoundedCornerShape(24.dp)
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(24.dp)),
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest, shape),
                 ) {
                     CameraPreview(Modifier.fillMaxSize()) { text ->
                         if (handled) {
@@ -332,6 +340,7 @@ fun ScanScreen(model: AppModel, onPaired: () -> Unit, onBack: () -> Unit) {
                             handled = false
                         }
                     }
+                    Viewfinder(MaterialTheme.colorScheme.primary, Modifier.fillMaxSize().padding(40.dp))
                 }
             } else {
                 Text("Passa needs the camera to scan a QR code. It only reads the code, and keeps no pictures.")
@@ -367,7 +376,12 @@ private fun CameraPreview(modifier: Modifier, onCode: (String) -> Unit) {
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
-            val view = PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
+            // A TextureView, not the default SurfaceView: a SurfaceView draws
+            // outside the rounded box, over the text above it.
+            val view = PreviewView(ctx).apply {
+                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                scaleType = PreviewView.ScaleType.FILL_CENTER
+            }
             provider.addListener({
                 val cameras = provider.get()
                 val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
@@ -381,6 +395,26 @@ private fun CameraPreview(modifier: Modifier, onCode: (String) -> Unit) {
             view
         },
     )
+}
+
+/** Rounded corner brackets where the code goes (design canvas: "iOS: scan a QR code"). */
+@Composable
+private fun Viewfinder(color: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val stroke = 5.dp.toPx()
+        val arm = size.minDimension * 0.18f
+        val radius = 12.dp.toPx()
+        val inset = stroke / 2
+        val (l, t, r, b) = listOf(inset, inset, size.width - inset, size.height - inset)
+        val path = Path().apply {
+            // Each corner: along one edge, round the corner, along the other.
+            moveTo(l, t + arm); lineTo(l, t + radius); quadraticTo(l, t, l + radius, t); lineTo(l + arm, t)
+            moveTo(r - arm, t); lineTo(r - radius, t); quadraticTo(r, t, r, t + radius); lineTo(r, t + arm)
+            moveTo(r, b - arm); lineTo(r, b - radius); quadraticTo(r, b, r - radius, b); lineTo(r - arm, b)
+            moveTo(l + arm, b); lineTo(l + radius, b); quadraticTo(l, b, l, b - radius); lineTo(l, b - arm)
+        }
+        drawPath(path, color, style = Stroke(width = stroke, cap = StrokeCap.Round))
+    }
 }
 
 /** Reads QR codes from the camera's brightness plane with ZXing. */

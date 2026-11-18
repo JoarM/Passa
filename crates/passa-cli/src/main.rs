@@ -544,15 +544,17 @@ impl Node {
 
     /// Connects to an address to find out which device it is.
     fn connect(&self, address: &str) -> Result<DeviceId, String> {
-        let before: Vec<DeviceId> = self.core.devices().iter().map(|d| d.id).collect();
+        let wanted = lookup::addresses_of(address);
         self.core
             .connect_address(address)
             .map_err(|e| e.to_string())?;
         let deadline = Instant::now() + Duration::from_secs(10);
         while Instant::now() < deadline {
             match self.next(Duration::from_millis(100)) {
-                Some(Event::DeviceFound { device }) => return Ok(device.id),
-                Some(Event::DeviceUpdated { device }) if before.contains(&device.id) => {
+                // Only the device at that address: others are found meanwhile too.
+                Some(Event::DeviceFound { device } | Event::DeviceUpdated { device })
+                    if lookup::is_at(&device, &wanted) =>
+                {
                     return Ok(device.id);
                 }
                 Some(Event::Error { error }) => return Err(error.to_string()),

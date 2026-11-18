@@ -27,7 +27,7 @@ claude.ai artifact: https://claude.ai/artifact/C4uDnRT53k3q3QxcANnf9G
 | 0–6: foundations, protocol, identity, transport, discovery, engine and CLI, bindings | Done |
 | 7: Windows app (WinUI 3) | Done: app, tray and background, MSIX package with "Send with Passa" in Explorer |
 | 8: macOS app (SwiftUI) | Part 1 done and passing CI on `8c29560`. Parts 2 and 3 wait until the app has been run on a Mac |
-| 9: Android app (Compose) | Part 1 done and passing CI on `02bd076`, run on emulators only. Part 2 (background) done and passing CI on `ab7f53e`. Part 3 (share target) done and passing CI on `f3a6d5d`. Real-phone checks to do |
+| 9: Android app (Compose) | Part 1 done and passing CI on `02bd076`, run on emulators only. Part 2 (background) done and passing CI on `ab7f53e`. Part 3 (share target) done and passing CI on `f3a6d5d`. First real-phone test (Android 17 with Windows 11) on 2026-11-17; part 4 fixes what it found, waiting for CI. Other real-phone checks to do |
 | 10: iOS, 11: Hardening, 12: Release | Not started |
 
 ## Next up: after Milestone 9

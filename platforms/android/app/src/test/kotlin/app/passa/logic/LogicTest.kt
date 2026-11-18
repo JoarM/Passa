@@ -37,6 +37,24 @@ class FormatTest {
         assertEquals("8 s left", Format.timeLeft(1_400_000_000uL, 2_200_000_000uL, 100_000_000uL))
         assertEquals("About 3 min left", Format.timeLeft(0uL, 18_000_000_000uL, 100_000_000uL))
         assertEquals("", Format.timeLeft(0uL, 100uL, 0uL))
+        // Between 10 s and a minute, in steps of 5 s.
+        assertEquals("About 25 s left", Format.timeLeft(0uL, 2_330_000_000uL, 100_000_000uL))
+        assertEquals("About 1 min left", Format.timeLeft(0uL, 5_900_000_000uL, 100_000_000uL))
+    }
+
+    @Test
+    fun timeLeftChangesOnlyEveryFewSeconds() {
+        val item = TransferItem("t", Direction.RECEIVING, "Studio PC", "pc", "Big.iso")
+        val second = 1_000_000_000L
+        item.progress(0uL, 3_000_000_000uL, 100_000_000uL, now = 0)
+        assertEquals("About 30 s left", item.timeLeftText)
+        // A burst of speed a second later doesn't move it yet…
+        item.progress(100_000_000uL, 3_000_000_000uL, 200_000_000uL, now = second)
+        assertEquals("About 30 s left", item.timeLeftText)
+        // …five seconds after it was shown, it does.
+        item.progress(600_000_000uL, 3_000_000_000uL, 200_000_000uL, now = 5 * second)
+        assertEquals("About 10 s left", item.timeLeftText)
+        assertEquals("200.0 MB/s · About 10 s left", item.speedText)
     }
 
     @Test

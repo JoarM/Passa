@@ -21,6 +21,23 @@ public class FormatTests
         Assert.Equal("8 s left", Format.TimeLeft(1_400_000_000, 2_200_000_000, 100_000_000));
         Assert.Equal("About 3 min left", Format.TimeLeft(0, 18_000_000_000, 100_000_000));
         Assert.Equal("", Format.TimeLeft(0, 100, 0));
+        // Between 10 s and a minute, in steps of 5 s.
+        Assert.Equal("About 25 s left", Format.TimeLeft(0, 2_330_000_000, 100_000_000));
+        Assert.Equal("About 1 min left", Format.TimeLeft(0, 5_900_000_000, 100_000_000));
+    }
+
+    [Fact]
+    public void TimeLeftChangesOnlyEveryFewSeconds()
+    {
+        var item = new TransferItem("t", Direction.Receiving, "Studio PC", "Big.iso");
+        item.Progress(0, 3_000_000_000, 100_000_000, nowMs: 0);
+        Assert.Equal("100.0 MB/s · About 30 s left", item.SpeedText);
+        // A burst of speed a second later doesn't move it yet…
+        item.Progress(100_000_000, 3_000_000_000, 200_000_000, nowMs: 1_000);
+        Assert.Equal("200.0 MB/s · About 30 s left", item.SpeedText);
+        // …five seconds after it was shown, it does.
+        item.Progress(600_000_000, 3_000_000_000, 200_000_000, nowMs: 5_000);
+        Assert.Equal("200.0 MB/s · About 10 s left", item.SpeedText);
     }
 
     [Fact]

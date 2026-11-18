@@ -53,6 +53,7 @@ pub(crate) enum Command {
     Stop(std_mpsc::Sender<()>),
     NetworkChanged,
     SetReceiving(bool),
+    SetVisible(bool),
     SetDeviceName(String),
     SetReceiveFolder(PathBuf),
     ConnectUri {
@@ -173,6 +174,8 @@ pub(crate) struct Engine {
     next_key: u64,
     limiter: OfferLimiter,
     stopping: bool,
+    /// Not saved: an app that can't receive in the background hides while it's away.
+    visible: bool,
     events: std_mpsc::Sender<Event>,
     shared: Arc<Mutex<Shared>>,
     internal_tx: mpsc::UnboundedSender<Internal>,
@@ -213,6 +216,7 @@ impl Engine {
             next_key: 0,
             limiter: OfferLimiter::default(),
             stopping: false,
+            visible: true,
             events: parts.events,
             shared: parts.shared,
             internal_tx,
@@ -415,7 +419,7 @@ impl Engine {
             return;
         };
 
-        let advertise = self.settings.receiving;
+        let advertise = self.advertising();
         let config = match &self.config.discovery {
             DiscoveryMode::Network => DiscoveryConfig::new(local.clone()),
             DiscoveryMode::External => DiscoveryConfig::external_only(local.clone()),
@@ -466,6 +470,11 @@ impl Engine {
             }
         }));
         self.publish();
+    }
+
+    /// Announced to other devices: receiving is on and the app is visible.
+    fn advertising(&self) -> bool {
+        self.settings.receiving && self.visible
     }
 
     async fn stop(&mut self) {
@@ -523,9 +532,17 @@ impl Engine {
                     self.settings.receiving = receiving;
                     self.save_settings();
                     if let Some(discovery) = &self.discovery {
-                        discovery.set_advertising(receiving);
+                        discovery.set_advertising(self.advertising());
                     }
                     self.publish();
+                }
+            }
+            Command::SetVisible(visible) => {
+                if self.visible != visible {
+                    self.visible = visible;
+                    if let Some(discovery) = &self.discovery {
+                        discovery.set_advertising(self.advertising());
+                    }
                 }
             }
             Command::SetDeviceName(name) => {

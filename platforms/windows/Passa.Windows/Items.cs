@@ -96,12 +96,23 @@ public sealed partial class TransferItem : ObservableObject
 
     public bool IsActive => Severity == Severity.InProgress;
 
-    public void Progress(ulong done, ulong total, ulong bytesPerSecond)
+    private string timeLeft = "";
+    private long timeLeftSince;
+
+    public void Progress(ulong done, ulong total, ulong bytesPerSecond, long? nowMs = null)
     {
+        var now = nowMs ?? Environment.TickCount64;
         HasProgress = total > 0;
         Percent = total == 0 ? 0 : 100.0 * done / total;
         ProgressText = $"{Format.Size(done)} of {Format.Size(total)}";
-        var left = Format.TimeLeft(done, total, bytesPerSecond);
+        // The estimate moves with every report: change it only every few seconds.
+        var estimate = Format.TimeLeft(done, total, bytesPerSecond);
+        if (estimate.Length == 0 || timeLeft.Length == 0 || now - timeLeftSince >= Format.TimeLeftHoldMs)
+        {
+            timeLeft = estimate;
+            timeLeftSince = now;
+        }
+        var left = timeLeft;
         SpeedText = left.Length == 0 ? Format.Speed(bytesPerSecond) : $"{Format.Speed(bytesPerSecond)} · {left}";
     }
 

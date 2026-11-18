@@ -1,12 +1,12 @@
 package app.passa
 
 import android.app.Application
-import android.app.DownloadManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Handler
 import android.os.Looper
 import androidx.core.app.NotificationCompat
@@ -18,6 +18,7 @@ import app.passa.logic.Notices
 import app.passa.logic.OfferPrompt
 import app.passa.logic.TransferItem
 import app.passa.logic.VerificationPrompt
+import app.passa.platform.ReceivedFiles
 
 /**
  * Passa's notifications (design canvas: "Android: notifications"): offers
@@ -46,6 +47,37 @@ class Notifier(
     var keepsRunning = false
         private set
     private var serviceStarted = false
+
+    /**
+     * Receiving in the background (Settings): the service runs all the
+     * time, showing "Ready to receive" between transfers, so Android
+     * doesn't pause Passa and other devices can always send to it.
+     */
+    var standby = false
+        private set
+
+    /** Turns [standby] on or off. Call while Passa is on screen: Android only starts the service then. */
+    fun setStandby(on: Boolean) {
+        if (standby == on) {
+            return
+        }
+        standby = on
+        if (on) {
+            if (!keepsRunning) startService() else showProgress()
+        } else if (model.runningTransfers.isEmpty()) {
+            stopService()
+        } else {
+            // Restart as a transfer service, which stops with the last transfer.
+            restartService()
+        }
+    }
+
+    /** Back on screen: if Android stopped the standby service, start it again. */
+    fun cameToScreen() {
+        if (standby && !serviceStarted) {
+            startService()
+        }
+    }
 
     private val tick = object : Runnable {
         override fun run() {
@@ -80,7 +112,7 @@ class Notifier(
     // The transfer in progress
 
     private fun transfersChanged() {
-        if (model.runningTransfers.isEmpty()) {
+        if (model.runningTransfers.isEmpty() && !standby) {
             stopService()
             return
         }
@@ -105,6 +137,9 @@ class Notifier(
         } catch (e: IllegalStateException) {
             // ForegroundServiceStartNotAllowedException (Android 12 and later).
             serviceStarted = false
+        } catch (e: SecurityException) {
+            // A service type Android won't allow here.
+            serviceStarted = false
         }
         main.removeCallbacks(tick)
         main.postDelayed(tick, PROGRESS_INTERVAL_MS)
@@ -125,18 +160,30 @@ class Notifier(
         onRunningChanged()
     }
 
+    private fun restartService() {
+        if (serviceStarted) {
+            app.stopService(Intent(app, TransferService::class.java))
+            serviceStarted = false
+        }
+        startService()
+    }
+
     /** Android stopped the service (its time limit); the transfers go on as long as Android lets them. */
     internal fun serviceStopped() {
         serviceStarted = false
     }
 
+    /** The service type to run as: connected device while on standby, data sync for a transfer. */
+    internal val serviceType: Int
+        get() = if (standby) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+
     private fun showProgress() {
         progressNotification()?.let { show(null, PROGRESS_ID, it) }
     }
 
-    /** The service's notification, or null when nothing runs. */
+    /** The service's notification, or null when it should stop. */
     internal fun progressNotification(): Notification? {
-        val notice = Notices.progress(model.runningTransfers) ?: return null
+        val notice = Notices.progress(model.runningTransfers) ?: return if (standby) standbyNotification() else null
         val builder = builder(CHANNEL_TRANSFERS, R.drawable.ic_notification_moving)
             .setContentTitle(notice.title)
             .setContentText(notice.text)
@@ -151,6 +198,28 @@ class Notifier(
         notice.fraction?.let { builder.setProgress(PROGRESS_MAX, (it * PROGRESS_MAX).toInt(), false) }
         notice.cancels?.let { builder.addAction(0, "Cancel", broadcast(NotificationActions.CANCEL, it)) }
         return builder.build()
+    }
+
+    private fun standbyNotification(): Notification {
+        val notice = Notices.standby(model.thisDeviceName, thisDevice)
+        val turnOff = PendingIntent.getBroadcast(
+            app,
+            requestCode(NotificationActions.STOP_BACKGROUND, ""),
+            Intent(app, NotificationActions::class.java).setAction(NotificationActions.STOP_BACKGROUND),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        return builder(CHANNEL_STANDBY, R.drawable.ic_notification)
+            .setContentTitle(notice.title)
+            .setContentText(notice.text)
+            .setContentIntent(openApp())
+            .setOngoing(true)
+            .setSilent(true)
+            .setShowWhen(false)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .addAction(0, "Turn off", turnOff)
+            .build()
     }
 
     // Offers, codes and results
@@ -206,7 +275,7 @@ class Notifier(
             .setContentIntent(openApp())
             .setAutoCancel(true)
         if (item.followUp == FollowUp.SHOW_FILES) {
-            val downloads = Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val downloads = ReceivedFiles.best(app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             builder.addAction(0, "Open", PendingIntent.getActivity(app, 0, downloads, PendingIntent.FLAG_IMMUTABLE))
         }
         show(item.id, FINISHED_ID, builder.build())
@@ -268,6 +337,10 @@ class Notifier(
                 NotificationChannel(CHANNEL_FINISHED, "Finished transfers", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Files you received, and transfers that didn't go to plan, while Passa wasn't open."
                 },
+                NotificationChannel(CHANNEL_STANDBY, "Receiving in the background", NotificationManager.IMPORTANCE_MIN).apply {
+                    description = "Shown while Passa is ready to receive with the app closed. Android requires it."
+                    setShowBadge(false)
+                },
             ),
         )
     }
@@ -276,6 +349,7 @@ class Notifier(
         const val CHANNEL_OFFERS = "offers"
         const val CHANNEL_TRANSFERS = "transfers"
         const val CHANNEL_FINISHED = "finished"
+        const val CHANNEL_STANDBY = "standby"
 
         /** The service's notification; the others are tagged with their transfer or device. */
         const val PROGRESS_ID = 1

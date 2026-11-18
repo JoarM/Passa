@@ -23,6 +23,9 @@
     <!-- Keeping transfers going after leaving Passa (TransferService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Receiving in the background (Settings): talks to devices on the
+         local network. Needs CHANGE_WIFI_MULTICAST_STATE, above. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
 
     <!-- Scanning another device's QR code. -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -32,6 +35,14 @@
 
     <!-- No backup and no device-to-device transfer: a copy of this phone's
          identity on another phone would be the same device to everyone. -->
+    <!-- The Files app that opens Downloads › Passa as a folder (ReceivedFiles). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="vnd.android.document/directory" />
+        </intent>
+    </queries>
+
     <application
         android:name=".PassaApplication"
         android:allowBackup="false"
@@ -72,7 +83,7 @@
         <service
             android:name=".TransferService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="dataSync|connectedDevice" />
 
         <!-- Accept, Decline and Cancel on notifications. -->
         <receiver

@@ -104,6 +104,12 @@ impl PassaCore {
         self.inner.set_receiving(enabled);
     }
 
+    /// Off while the app can't receive (e.g. Android in the background):
+    /// other devices drop this one at once. Not saved; on at start.
+    pub fn set_visible(&self, visible: bool) {
+        self.inner.set_visible(visible);
+    }
+
     pub fn set_device_name(&self, name: String) {
         self.inner.set_device_name(name);
     }

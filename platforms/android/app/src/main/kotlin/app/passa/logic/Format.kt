@@ -40,17 +40,26 @@ object Format {
         }
     }
 
-    /** "8 s left", "About 3 min left", or empty when unknown. */
+    /**
+     * "8 s left", "About 25 s left" (in steps of 5 s), "About 3 min left",
+     * or empty when unknown.
+     */
     fun timeLeft(done: ULong, total: ULong, bytesPerSecond: ULong): String {
         if (bytesPerSecond == 0uL || done >= total) {
             return ""
         }
         val seconds = (total - done) / bytesPerSecond
-        if (seconds < 60uL) {
+        if (seconds < 10uL) {
             return "${maxOf(seconds, 1uL)} s left"
+        }
+        if (seconds < 58uL) {
+            return "About ${(seconds + 2uL) / 5uL * 5uL} s left"
         }
         return "About ${(seconds + 30uL) / 60uL} min left"
     }
+
+    /** How long a time left stays on screen before it changes, so it can be read. */
+    const val TIME_LEFT_HOLD_NANOS = 5_000_000_000L
 
     /** "3 files", "1 file". */
     fun files(count: ULong): String = if (count == 1uL) "1 file" else "$count files"

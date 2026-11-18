@@ -1,7 +1,7 @@
 package app.passa.ui
 
-import android.app.DownloadManager
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.os.Environment
 import android.os.StatFs
@@ -9,6 +9,17 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.passa.AppController
 import app.passa.logic.AppModel
@@ -36,6 +48,7 @@ import app.passa.logic.DeviceItem
 import app.passa.logic.Prompt
 import app.passa.platform.Picked
 import app.passa.platform.PickedFiles
+import app.passa.platform.ReceivedFiles
 import app.passa.Share
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
@@ -164,7 +177,7 @@ fun PassaRoot(controller: AppController) {
         },
         openPair = { open(Screen.PAIR) },
         openSettings = { open(Screen.SETTINGS) },
-        openDownloads = { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) },
+        openDownloads = { ReceivedFiles.open(context) },
         openWifiSettings = { startActivity(Intent(Settings.Panel.ACTION_WIFI)) },
     )
 
@@ -177,13 +190,27 @@ fun PassaRoot(controller: AppController) {
         }
     }
 
-    when (screen) {
-        Screen.HOME -> DevicesScreen(model, controller.onLocalNetwork, snackbar, actions)
-        Screen.PAIR -> PairScreen(model, onScan = { open(Screen.SCAN) }, onAddress = { open(Screen.ADDRESS) }, onBack = ::back)
-        Screen.SCAN -> ScanScreen(model, onPaired = ::home, onBack = ::back)
-        Screen.ADDRESS -> AddressScreen(model, onDone = ::home, onBack = ::back)
-        Screen.SETTINGS -> SettingsScreen(model, onTrusted = { open(Screen.TRUSTED) }, onBack = ::back)
-        Screen.TRUSTED -> TrustedScreen(model, onBack = ::back)
+    val reduceMotion = remember { reducedMotion(context) }
+    AnimatedContent(
+        targetState = stack,
+        transitionSpec = { screenTransition(forward = targetState.size >= initialState.size, reduceMotion) },
+        contentKey = { it.joinToString("/") },
+        label = "screens",
+    ) { shown ->
+        when (Screen.valueOf(shown.last())) {
+            Screen.HOME -> DevicesScreen(model, controller.onLocalNetwork, snackbar, actions)
+            Screen.PAIR -> PairScreen(model, onScan = { open(Screen.SCAN) }, onAddress = { open(Screen.ADDRESS) }, onBack = ::back)
+            Screen.SCAN -> ScanScreen(model, onPaired = ::home, onBack = ::back)
+            Screen.ADDRESS -> AddressScreen(model, onDone = ::home, onBack = ::back)
+            Screen.SETTINGS -> SettingsScreen(
+                model,
+                inBackground = controller.receiveInBackground,
+                onInBackground = controller::switchReceiveInBackground,
+                onTrusted = { open(Screen.TRUSTED) },
+                onBack = ::back,
+            )
+            Screen.TRUSTED -> TrustedScreen(model, onBack = ::back)
+        }
     }
 
     chooserFor?.let { picked ->
@@ -205,6 +232,32 @@ fun PassaRoot(controller: AppController) {
         null -> {}
     }
 }
+
+/**
+ * Material's shared-axis motion: the next screen slides in from the end
+ * while the current one fades, and back reverses it. With the system's
+ * "Remove animations" on, screens just change (branddesign.md §9).
+ */
+private fun screenTransition(forward: Boolean, reduceMotion: Boolean): ContentTransform {
+    if (reduceMotion) {
+        return EnterTransition.None togetherWith ExitTransition.None
+    }
+    val distance = { width: Int -> width / 10 }
+    val slide = tween<IntOffset>(SCREEN_MS, easing = FastOutSlowInEasing)
+    val fadeIn = fadeIn(tween(SCREEN_MS / 2, delayMillis = SCREEN_MS / 4))
+    val fadeOut = fadeOut(tween(SCREEN_MS / 4))
+    return if (forward) {
+        (slideInHorizontally(slide) { distance(it) } + fadeIn) togetherWith (slideOutHorizontally(slide) { -distance(it) } + fadeOut)
+    } else {
+        (slideInHorizontally(slide) { -distance(it) } + fadeIn) togetherWith (slideOutHorizontally(slide) { distance(it) } + fadeOut)
+    }
+}
+
+/** "Remove animations" in the accessibility settings sets the animator scale to 0. */
+private fun reducedMotion(context: Context): Boolean =
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+
+private const val SCREEN_MS = 300
 
 /** How long a share shortcut waits for its device to be found. */
 private const val SHORTCUT_WAIT_MS = 5_000L

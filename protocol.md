@@ -110,6 +110,7 @@ On networks where mDNS doesn't work, devices also use a small UDP announcement p
   - While the app is in the foreground, send a periodic announcement every **30 s**.
 - Ignore announcements with your own device ID, with the wrong magic number, or larger than **1,200 bytes**.
 - Discovered devices expire after **90 s** without a new announcement.
+- When a device stops advertising (it closes, receiving is turned off, or a phone app leaves the screen and can't receive in the background), it sends one `Announce` with `leaving = true` and `reply_requested = false` the same way. Receivers drop that device's UDP sighting at once instead of waiting for it to expire, like an mDNS goodbye (TTL 0). A device that can't send it (it crashed, or lost the network) still expires after 90 s.
 
 > This UDP announcement is unauthenticated. It is only a hint about where to connect. The actual identity check happens during the TLS handshake (§2.3).
 
@@ -363,6 +364,7 @@ Before accepting, the receiver SHOULD check that `total_size` plus a 1% margin f
 
 - **Confidentiality and integrity:** all traffic after discovery is protected by TLS 1.3. Each file also has an end-to-end BLAKE3 check, which catches errors on disk and bugs.
 - **Discovery leaks metadata:** mDNS and UDP announcements reveal the device name and ID to anyone on the network. Users can turn off receiving, which stops all advertising.
+- **Spoofed goodbyes:** anyone on the network can send an mDNS goodbye or a `leaving` announcement with another device's ID, hiding it from the device list until its next announcement (at most 30 s later). Discovery is only a hint, so this can't redirect a transfer; the same is already possible by spoofing mDNS.
 - **Blocking is invisible:** a blocked sender's offers are declined the way a person would decline them (§7.2), so blocking someone doesn't tell them, and they can't probe whether they're blocked.
 - **Spam and denial of service:** a receiver MUST show at most one pending prompt per sender fingerprint, and SHOULD limit unknown senders to 3 offers per minute. Further offers are automatically answered `BUSY`.
 - **Resource limits:** the 16 MiB message limit, the cap on concurrent streams and the 120 s prompt timeout limit how much memory and time a malicious sender can consume.

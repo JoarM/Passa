@@ -53,8 +53,7 @@ wrong or reads oddly.
    row with Passa's badge; tapping it sends straight away.
 5. **PC → phone, Passa open.** (W) Right-click a file in Explorer › Send with
    Passa › the phone. (P) The offer sheet shows; Accept. The file is in the
-   Files app under Download › Passa, and "Open Downloads" opens something
-   useful.
+   Files app under Download › Passa, and "Open folder" opens that folder.
 6. **PC → phone, Passa in the background.** (P) Go to the home screen. (W)
    Send again. (P) A notification asks, with Accept, Decline and Trust… (Trust…
    only if the PC isn't trusted). Accept from the notification: a "Receiving
@@ -68,7 +67,14 @@ wrong or reads oddly.
    sides say it was cancelled, and no partial file is left on either.
 10. **Trust with codes.** (W) Remove trust for the phone in settings, then on
     an offer from it choose Trust…. Both screens show the same 6-digit code.
-11. **Wi-Fi off.** (P) Turn Wi-Fi off: Passa says it's not on Wi-Fi. Turn it
+11. **Leaving and closing.** (P) Go to the home screen: within a second or
+    two the phone is gone from the PC's list; open Passa and it's back. (W)
+    Quit Passa from the tray: it's gone from the phone at once.
+12. **Receive with Passa closed.** (P) Settings › turn on "Receive with
+    Passa closed", then go to the home screen and turn the screen off. A
+    "Ready to receive" notification stays. After a few minutes, (W) send a
+    file: the phone asks in a notification, and the PC still lists it.
+13. **Wi-Fi off.** (P) Turn Wi-Fi off: Passa says it's not on Wi-Fi. Turn it
     back on: the PC shows up again.
 
 ## 3. Report back

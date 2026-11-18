@@ -42,6 +42,17 @@ object Notices {
     )
 
     /**
+     * Receiving in the background, between transfers.
+     *
+     * @param name this device's name, as others see it.
+     * @param thisDevice "this phone" or "this tablet".
+     */
+    fun standby(name: String, thisDevice: String): Notice = Notice(
+        "Ready to receive",
+        if (name.isEmpty()) "Nearby devices can send files to $thisDevice." else "Nearby devices can send files to $name.",
+    )
+
+    /**
      * The foreground service's notification while [running] transfers
      * (oldest first) run, or null when there are none.
      */

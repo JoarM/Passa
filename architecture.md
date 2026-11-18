@@ -373,7 +373,7 @@ On iOS the core is created with `discovery: External`. The Rust mDNS and UDP sou
 | **Native library** | `passa_ffi.dll` | XCFramework (static) | XCFramework (static) | `libpassa_ffi.so` per ABI via `cargo-ndk` |
 | **Discovery** | Rust | Rust | Swift → `report_peer` | Rust. Kotlin holds a `WifiManager.MulticastLock` while discovering. |
 | **Network changes** | `NetworkInformation.NetworkStatusChanged` | `NWPathMonitor` | `NWPathMonitor` | `ConnectivityManager.NetworkCallback` |
-| **Running in the background** | Runs in the tray | Menu bar item | Receives only in the foreground. Sending from the share extension. | Foreground service while a transfer is running |
+| **Running in the background** | Runs in the tray | Menu bar item | Receives only in the foreground. Sending from the share extension. | Foreground service while a transfer is running, or all the time with "Receive with Passa closed" (off by default). Otherwise hidden from other devices while in the background. |
 | **Permissions and setup** | Firewall rule added by the installer | Local Network permission | Local Network permission, Bonjour service listed in `Info.plist` | `NEARBY_WIFI_DEVICES` / location permission, depending on API level; notifications |
 | **Sending from other apps** | "Send with Passa" in Explorer's right-click menu (Windows 11 main menu, via the MSIX package's identity) and the classic "Send to" submenu | Share menu extension that hands the files to the app | Share extension with its own core | Share target (`ACTION_SEND`) with direct-share shortcuts to recent devices |
 

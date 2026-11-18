@@ -298,6 +298,19 @@ class AppModel(
     fun switchReceiving(on: Boolean) {
         core.setReceiving(on)
         receiving = on
+        onReceivingChanged?.invoke(on)
+    }
+
+    /** Receiving was switched on or off in Settings. */
+    var onReceivingChanged: ((Boolean) -> Unit)? = null
+
+    /**
+     * Whether other devices see this one. Off while Passa can't receive
+     * (in the background without a foreground service): they drop it at
+     * once instead of showing it for another minute and a half.
+     */
+    fun setVisible(visible: Boolean) {
+        core.setVisible(visible)
     }
 
     /** Wi-Fi joined, address changed: rediscover. */

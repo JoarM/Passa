@@ -68,6 +68,14 @@ class AppController(private val app: Application) : DefaultLifecycleObserver {
     /** A share from another app, until the screens take it. */
     var share by mutableStateOf<Share?>(null)
 
+    /**
+     * Keep receiving with Passa closed (Settings): a foreground service with
+     * a "Ready to receive" notification. Off by default: without it, other
+     * devices see this phone only while Passa is on screen.
+     */
+    var receiveInBackground by mutableStateOf(prefs.getBoolean(RECEIVE_IN_BACKGROUND, false))
+        private set
+
     /** On Wi-Fi or Ethernet, where other devices can be found. */
     var onLocalNetwork by mutableStateOf(true)
         private set
@@ -94,7 +102,8 @@ class AppController(private val app: Application) : DefaultLifecycleObserver {
             val model = AppModel(config, secrets, storage, SAVED_IN) { work -> main.post { work() } }
             this.model = model
             val thisDevice = if (config.deviceType == DeviceType.TABLET) "this tablet" else "this phone"
-            notifier = Notifier(app, model, { inFront }, thisDevice, ::updateMulticastLock)
+            notifier = Notifier(app, model, { inFront }, thisDevice, ::updatePresence)
+            model.onReceivingChanged = { updateStandby() }
             val shortcuts = ShareShortcuts(app)
             this.shortcuts = shortcuts
             model.onSent = shortcuts::sentTo
@@ -117,6 +126,20 @@ class AppController(private val app: Application) : DefaultLifecycleObserver {
         }
     }
 
+    /** The switch in Settings, or "Turn off" on the notification. */
+    fun switchReceiveInBackground(on: Boolean) {
+        prefs.edit { putBoolean(RECEIVE_IN_BACKGROUND, on) }
+        receiveInBackground = on
+        updateStandby()
+    }
+
+    /** The service runs while receiving in the background is wanted and possible. */
+    private fun updateStandby() {
+        val model = model ?: return
+        notifier?.setStandby(started && receiveInBackground && model.receiving)
+        updatePresence()
+    }
+
     /** "Continue" on the welcome screen. */
     fun finishFirstRun() {
         prefs.edit { putBoolean(FIRST_RUN_DONE, true) }
@@ -131,32 +154,42 @@ class AppController(private val app: Application) : DefaultLifecycleObserver {
         }
         started = true
         model.start()
-        updateMulticastLock()
+        if (inFront) {
+            updateStandby()
+        }
+        updatePresence()
     }
 
-    // Discovery only works while the multicast lock is held; it costs
-    // battery, so Passa holds it only while it's on screen or a transfer
-    // runs in the foreground service.
+    // Passa can only receive while it's on screen or its foreground service
+    // runs (a transfer, or receiving in the background). Otherwise Android
+    // pauses it, so it tells other devices it's gone (they drop it at once)
+    // and lets go of the multicast lock, which costs battery.
 
     override fun onStart(owner: LifecycleOwner) {
         inFront = true
-        updateMulticastLock()
         if (started) {
+            // Android may have stopped the standby service meanwhile; it can only start on screen.
+            notifier?.cameToScreen()
+            updateStandby()
             // Announce again and pick up devices that appeared meanwhile.
             model?.networkChanged()
         }
+        updatePresence()
     }
 
     override fun onStop(owner: LifecycleOwner) {
         inFront = false
-        updateMulticastLock()
+        updatePresence()
         notifier?.leftScreen()
     }
 
-    private fun updateMulticastLock() {
+    private fun updatePresence() {
+        val reachable = started && (inFront || notifier?.keepsRunning == true)
+        if (started) {
+            model?.setVisible(reachable)
+        }
         val lock = multicast ?: return
-        val needed = started && (inFront || notifier?.keepsRunning == true)
-        if (needed) lock.acquire() else if (lock.isHeld) lock.release()
+        if (reachable) lock.acquire() else if (lock.isHeld) lock.release()
     }
 
     private fun watchNetwork() {
@@ -190,6 +223,7 @@ class AppController(private val app: Application) : DefaultLifecycleObserver {
 
     private companion object {
         const val FIRST_RUN_DONE = "firstRunDone"
+        const val RECEIVE_IN_BACKGROUND = "receiveInBackground"
 
         /** Where MediaStoreStorage saves files, as the Files app shows it. */
         const val SAVED_IN = "Downloads › Passa"

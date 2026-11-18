@@ -350,7 +350,7 @@ impl Worker {
 
     async fn stop(&mut self) {
         if let Some(udp) = self.udp.take() {
-            udp.stop();
+            udp.stop().await;
         }
         if let Some(mdns) = self.mdns.take() {
             mdns.stop().await;

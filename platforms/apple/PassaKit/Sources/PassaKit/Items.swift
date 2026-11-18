@@ -97,10 +97,19 @@ public final class TransferItem: ObservableObject, Identifiable {
 
     public var isActive: Bool { severity == .inProgress }
 
-    func progress(done: UInt64, total: UInt64, bytesPerSecond: UInt64) {
+    private var timeLeft = ""
+    private var timeLeftSince: TimeInterval = 0
+
+    func progress(done: UInt64, total: UInt64, bytesPerSecond: UInt64, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         fraction = total == 0 ? nil : min(1, Double(done) / Double(total))
         progressText = "\(Format.size(done)) of \(Format.size(total))"
-        let left = Format.timeLeft(done: done, total: total, bytesPerSecond: bytesPerSecond)
+        // The estimate moves with every report: change it only every few seconds.
+        let estimate = Format.timeLeft(done: done, total: total, bytesPerSecond: bytesPerSecond)
+        if estimate.isEmpty || timeLeft.isEmpty || now - timeLeftSince >= Format.timeLeftHold {
+            timeLeft = estimate
+            timeLeftSince = now
+        }
+        let left = timeLeft
         speedText = left.isEmpty ? Format.speed(bytesPerSecond) : "\(Format.speed(bytesPerSecond)) · \(left)"
     }
 

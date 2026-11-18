@@ -176,6 +176,46 @@ async fn not_advertising_stops_announcements() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn goodbyes_drop_devices_at_once() {
+    // Sightings that would last ten minutes: only a goodbye explains losing
+    // the device quickly.
+    let (port_a, port_b) = (free_port(), free_port());
+    let lasting = |local, listen, target| {
+        let mut config = udp_only(local, listen, target);
+        if let Some(udp) = &mut config.udp {
+            udp.expiry = Duration::from_secs(600);
+        }
+        config
+    };
+    let a = local(1, "Alpha", 40001);
+    let b = local(2, "Bravo", 40002);
+    let (tx_a, mut events_a) = mpsc::unbounded_channel();
+    let (tx_b, _events_b) = mpsc::unbounded_channel();
+    let alpha = Discovery::start(lasting(a, port_a, port_b), tx_a).unwrap();
+    let bravo = Discovery::start(lasting(b.clone(), port_b, port_a), tx_b).unwrap();
+    wait_for(&mut events_a, Duration::from_secs(5), is_found(b.device_id)).await;
+
+    // Bravo stops advertising (receiving off, or the phone app left the screen).
+    bravo.set_advertising(false);
+    let lost = wait_for(&mut events_a, Duration::from_secs(2), |c| {
+        matches!(c, PeerChange::Lost(_))
+    })
+    .await;
+    assert_eq!(lost, PeerChange::Lost(b.device_id));
+
+    // Back, then closed.
+    bravo.set_advertising(true);
+    wait_for(&mut events_a, Duration::from_secs(5), is_found(b.device_id)).await;
+    bravo.stop().await;
+    let lost = wait_for(&mut events_a, Duration::from_secs(2), |c| {
+        matches!(c, PeerChange::Lost(_))
+    })
+    .await;
+    assert_eq!(lost, PeerChange::Lost(b.device_id));
+    alpha.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn external_peers() {
     let me = local(1, "Me", 1);
     let (tx, mut events) = mpsc::unbounded_channel();

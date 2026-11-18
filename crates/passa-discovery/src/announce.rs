@@ -18,6 +18,8 @@ pub struct Announcement {
     pub device_type: DeviceType,
     pub port: u16,
     pub reply_requested: bool,
+    /// The device stopped advertising: drop it now instead of after 90 s.
+    pub leaving: bool,
 }
 
 /// Encodes an announcement: the magic number followed by the protobuf.
@@ -29,6 +31,7 @@ pub fn encode(announcement: &Announcement) -> Vec<u8> {
         device_type: announcement.device_type as i32,
         port: u32::from(announcement.port),
         reply_requested: announcement.reply_requested,
+        leaving: announcement.leaving,
     };
     let mut datagram = Vec::with_capacity(ANNOUNCE_MAGIC.len() + message.encoded_len());
     datagram.extend_from_slice(ANNOUNCE_MAGIC);
@@ -58,6 +61,7 @@ pub fn decode(datagram: &[u8]) -> Option<Announcement> {
         device_type: DeviceType::try_from(message.device_type).unwrap_or_default(),
         port,
         reply_requested: message.reply_requested,
+        leaving: message.leaving,
     })
 }
 
@@ -73,6 +77,7 @@ mod tests {
             device_type: DeviceType::Laptop,
             port: 47470,
             reply_requested: true,
+            leaving: false,
         }
     }
 
@@ -87,6 +92,13 @@ mod tests {
         let datagram = encode(&sample());
         assert!(datagram.starts_with(b"PSA1"));
         assert_eq!(decode(&datagram), Some(sample()));
+
+        let goodbye = Announcement {
+            reply_requested: false,
+            leaving: true,
+            ..sample()
+        };
+        assert_eq!(decode(&encode(&goodbye)), Some(goodbye));
     }
 
     #[test]
@@ -106,6 +118,7 @@ mod tests {
             device_type: 2,
             port: 47470,
             reply_requested: false,
+            leaving: false,
         };
         assert!(decode(&raw(&message)).is_some());
         for bad in [
@@ -139,6 +152,7 @@ mod tests {
             device_type: 2,
             port: 47470,
             reply_requested: false,
+            leaving: false,
         };
         assert_eq!(decode(&raw(&message)), None);
     }
@@ -152,6 +166,7 @@ mod tests {
             device_type: 42,
             port: 1,
             reply_requested: false,
+            leaving: false,
         };
         let announcement = decode(&raw(&message)).unwrap();
         assert_eq!(announcement.name.len(), 63);

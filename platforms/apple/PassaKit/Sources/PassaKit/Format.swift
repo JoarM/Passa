@@ -30,14 +30,21 @@ public enum Format {
             : String(format: "%.0f KB/s", Double(bytesPerSecond) / 1000)
     }
 
-    /// "8 s left", "About 3 min left", or empty when unknown.
+    /// How long a time left stays on screen before it changes, so it can be read.
+    public static let timeLeftHold: TimeInterval = 5
+
+    /// "8 s left", "About 25 s left" (in steps of 5 s), "About 3 min left",
+    /// or empty when unknown.
     public static func timeLeft(done: UInt64, total: UInt64, bytesPerSecond: UInt64) -> String {
         if bytesPerSecond == 0 || done >= total {
             return ""
         }
         let seconds = (total - done) / bytesPerSecond
-        if seconds < 60 {
+        if seconds < 10 {
             return "\(max(seconds, 1)) s left"
+        }
+        if seconds < 58 {
+            return "About \((seconds + 2) / 5 * 5) s left"
         }
         return "About \((seconds + 30) / 60) min left"
     }

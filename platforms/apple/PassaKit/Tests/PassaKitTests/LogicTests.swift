@@ -20,6 +20,21 @@ final class FormatTests: XCTestCase {
         XCTAssertEqual(Format.timeLeft(done: 1_400_000_000, total: 2_200_000_000, bytesPerSecond: 100_000_000), "8 s left")
         XCTAssertEqual(Format.timeLeft(done: 0, total: 18_000_000_000, bytesPerSecond: 100_000_000), "About 3 min left")
         XCTAssertEqual(Format.timeLeft(done: 0, total: 100, bytesPerSecond: 0), "")
+        // Between 10 s and a minute, in steps of 5 s.
+        XCTAssertEqual(Format.timeLeft(done: 0, total: 2_330_000_000, bytesPerSecond: 100_000_000), "About 25 s left")
+        XCTAssertEqual(Format.timeLeft(done: 0, total: 5_900_000_000, bytesPerSecond: 100_000_000), "About 1 min left")
+    }
+
+    func testTimeLeftChangesOnlyEveryFewSeconds() {
+        let item = TransferItem(id: "t", direction: .receiving, deviceName: "Studio PC", deviceId: "pc", what: "Big.iso")
+        item.progress(done: 0, total: 3_000_000_000, bytesPerSecond: 100_000_000, now: 0)
+        XCTAssertEqual(item.speedText, "100.0 MB/s · About 30 s left")
+        // A burst of speed a second later doesn't move it yet…
+        item.progress(done: 100_000_000, total: 3_000_000_000, bytesPerSecond: 200_000_000, now: 1)
+        XCTAssertEqual(item.speedText, "200.0 MB/s · About 30 s left")
+        // …five seconds after it was shown, it does.
+        item.progress(done: 600_000_000, total: 3_000_000_000, bytesPerSecond: 200_000_000, now: 5)
+        XCTAssertEqual(item.speedText, "200.0 MB/s · About 10 s left")
     }
 
     func testNamesListTheFirstThree() {

@@ -11,6 +11,10 @@ import android.content.Intent
 class NotificationActions : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val controller = (context.applicationContext as PassaApplication).controller
+        if (intent.action == STOP_BACKGROUND) {
+            controller.switchReceiveInBackground(false)
+            return
+        }
         val transfer = intent.getStringExtra(EXTRA_TRANSFER) ?: return
         // If Passa was closed meanwhile, the transfer is gone and the model
         // says so in lastError, shown when the app opens.
@@ -29,6 +33,9 @@ class NotificationActions : BroadcastReceiver() {
         const val ACCEPT = "app.passa.ACCEPT"
         const val DECLINE = "app.passa.DECLINE"
         const val CANCEL = "app.passa.CANCEL"
+
+        /** "Turn off" on the "Ready to receive" notification. */
+        const val STOP_BACKGROUND = "app.passa.STOP_BACKGROUND"
         const val EXTRA_TRANSFER = "transfer"
     }
 }

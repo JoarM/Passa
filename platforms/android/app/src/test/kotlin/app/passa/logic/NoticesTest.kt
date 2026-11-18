@@ -31,13 +31,19 @@ class NoticesTest {
     }
 
     @Test
+    fun standbyNamesThisDevice() {
+        assertEquals(Notice("Ready to receive", "Nearby devices can send files to Joar's Pixel."), Notices.standby("Joar's Pixel", "this phone"))
+        assertEquals("Nearby devices can send files to this phone.", Notices.standby("", "this phone").text)
+    }
+
+    @Test
     fun oneTransferShowsItsProgressAndCanBeCancelled() {
         val item = TransferItem("t1", Direction.RECEIVING, "Studio PC", "pc", "Holiday photos")
         assertEquals(ProgressNotice("Receiving from Studio PC", "Holiday photos", null, "t1"), Notices.progress(listOf(item)))
 
         item.progress(880_000_000uL, 2_200_000_000uL, 52_800_000uL)
         val notice = Notices.progress(listOf(item))!!
-        assertEquals("Holiday photos · 880 MB of 2.2 GB · 25 s left", notice.text)
+        assertEquals("Holiday photos · 880 MB of 2.2 GB · About 25 s left", notice.text)
         assertEquals(0.4f, notice.fraction!!, 0.001f)
         assertEquals("t1", notice.cancels)
     }

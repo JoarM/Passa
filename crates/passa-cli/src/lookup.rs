@@ -1,6 +1,6 @@
 //! Finding a device from what the user typed.
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
 
 use passa_core::{Device, DeviceId, TrustedDevice};
 
@@ -29,6 +29,43 @@ pub fn classify(text: &str) -> Target {
     } else {
         Target::Query(text.to_owned())
     }
+}
+
+/// Passa's default QUIC port, for an address typed without one.
+const DEFAULT_PORT: u16 = 47470;
+
+/// The socket addresses a typed `host[:port]` stands for, for recognizing
+/// the device found there. Empty if it doesn't resolve.
+pub fn addresses_of(text: &str) -> Vec<SocketAddr> {
+    let text = text.trim();
+    if let Ok(address) = text.parse::<SocketAddr>() {
+        return vec![address];
+    }
+    let bare = text.trim_start_matches('[').trim_end_matches(']');
+    let bare = bare.split('%').next().unwrap_or(bare);
+    if let Ok(ip) = bare.parse::<IpAddr>() {
+        return vec![SocketAddr::new(ip, DEFAULT_PORT)];
+    }
+    let with_port = if text.contains(':') {
+        text.to_owned()
+    } else {
+        format!("{text}:{DEFAULT_PORT}")
+    };
+    with_port
+        .to_socket_addrs()
+        .map(Iterator::collect)
+        .unwrap_or_default()
+}
+
+/// Whether `device` was reached at one of `wanted` (an IPv6 scope aside).
+/// Other devices can be found at the same moment, so the first one found
+/// isn't necessarily the one at the typed address.
+pub fn is_at(device: &Device, wanted: &[SocketAddr]) -> bool {
+    device.addresses.iter().any(|address| {
+        wanted
+            .iter()
+            .any(|w| w.ip() == address.ip() && w.port() == address.port())
+    })
 }
 
 /// Whether `query` could be a host name to resolve, e.g. `laptop.local` or
@@ -98,6 +135,23 @@ mod tests {
             addresses: vec![],
             trust: TrustState::Unknown,
         }
+    }
+
+    #[test]
+    fn the_device_at_an_address_is_recognized() {
+        let wanted = addresses_of("127.0.0.1:47490");
+        assert_eq!(wanted, [SocketAddr::from(([127, 0, 0, 1], 47490))]);
+        assert_eq!(
+            addresses_of("10.0.0.2"),
+            [SocketAddr::from(([10, 0, 0, 2], 47470))]
+        );
+
+        let mut here = device(1, "Phone");
+        here.addresses = vec!["10.0.2.15:47490".parse().unwrap(), wanted[0]];
+        let mut elsewhere = device(2, "Laptop");
+        elsewhere.addresses = vec!["192.168.0.91:47490".parse().unwrap()];
+        assert!(is_at(&here, &wanted));
+        assert!(!is_at(&elsewhere, &wanted));
     }
 
     #[test]

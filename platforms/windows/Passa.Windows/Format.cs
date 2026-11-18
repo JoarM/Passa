@@ -37,7 +37,10 @@ public static class Format
             : string.Format(Culture, "{0:0} KB/s", bytesPerSecond / 1000.0);
     }
 
-    /// <summary>"8 s left", "About 3 min left", or empty when unknown.</summary>
+    /// <summary>How long a time left stays on screen before it changes, so it can be read.</summary>
+    public const long TimeLeftHoldMs = 5_000;
+
+    /// <summary>"8 s left", "About 25 s left" (in steps of 5 s), "About 3 min left", or empty when unknown.</summary>
     public static string TimeLeft(ulong done, ulong total, ulong bytesPerSecond)
     {
         if (bytesPerSecond == 0 || done >= total)
@@ -45,9 +48,13 @@ public static class Format
             return "";
         }
         var seconds = (total - done) / bytesPerSecond;
-        if (seconds < 60)
+        if (seconds < 10)
         {
             return $"{Math.Max(seconds, 1)} s left";
+        }
+        if (seconds < 58)
+        {
+            return $"About {(seconds + 2) / 5 * 5} s left";
         }
         var minutes = (seconds + 30) / 60;
         return $"About {minutes} min left";

@@ -51,7 +51,13 @@ import app.passa.logic.AppModel
 import app.passa.logic.TrustedItem
 
 @Composable
-fun SettingsScreen(model: AppModel, onTrusted: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(
+    model: AppModel,
+    inBackground: Boolean,
+    onInBackground: (Boolean) -> Unit,
+    onTrusted: () -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     var name by rememberSaveable { mutableStateOf(model.thisDeviceName) }
@@ -84,6 +90,28 @@ fun SettingsScreen(model: AppModel, onTrusted: () -> Unit, onBack: () -> Unit) {
                     checked = model.receiving,
                     onCheckedChange = model::switchReceiving,
                     modifier = Modifier.semantics { contentDescription = "Receiving" },
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Receive with Passa closed", fontWeight = FontWeight.Medium)
+                    Text(
+                        if (inBackground) {
+                            "Others can send to you any time. Android shows a notification while this is on."
+                        } else {
+                            "Off: others see this phone only while Passa is open"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(
+                    checked = inBackground && model.receiving,
+                    onCheckedChange = onInBackground,
+                    enabled = model.receiving,
+                    modifier = Modifier.semantics { contentDescription = "Receive with Passa closed" },
                 )
             }
 

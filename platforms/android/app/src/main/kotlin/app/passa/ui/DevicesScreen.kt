@@ -50,6 +50,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -130,7 +131,7 @@ fun DevicesScreen(model: AppModel, onLocalNetwork: Boolean, snackbar: SnackbarHo
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             items(model.transfers, key = { "t-" + it.id }) { item ->
-                TransferCard(item, model, actions, Modifier.padding(bottom = 8.dp))
+                TransferCard(item, model, actions, Modifier.animateItem().padding(bottom = 8.dp))
             }
 
             if (!onLocalNetwork) {
@@ -140,10 +141,17 @@ fun DevicesScreen(model: AppModel, onLocalNetwork: Boolean, snackbar: SnackbarHo
                     SectionTitle("Nearby devices", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp))
                 }
                 if (model.devices.isEmpty()) {
-                    item { LookingForDevices(actions.openPair) }
+                    item(key = "looking") { LookingForDevices(actions.openPair, Modifier.animateItem()) }
                 } else {
                     items(model.devices, key = { "d-" + it.id }) { device ->
-                        DeviceRow(device, model, actions, first = device == model.devices.first(), last = device == model.devices.last())
+                        DeviceRow(
+                            device,
+                            model,
+                            actions,
+                            first = device == model.devices.first(),
+                            last = device == model.devices.last(),
+                            modifier = Modifier.animateItem(),
+                        )
                     }
                     item {
                         Row(
@@ -181,7 +189,14 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DeviceRow(device: DeviceItem, model: AppModel, actions: HomeActions, first: Boolean, last: Boolean) {
+private fun DeviceRow(
+    device: DeviceItem,
+    model: AppModel,
+    actions: HomeActions,
+    first: Boolean,
+    last: Boolean,
+    modifier: Modifier = Modifier,
+) {
     var menu by remember { mutableStateOf(false) }
     val corner = 16.dp
     val shape = RoundedCornerShape(
@@ -190,7 +205,7 @@ private fun DeviceRow(device: DeviceItem, model: AppModel, actions: HomeActions,
         bottomStart = if (last) corner else 4.dp,
         bottomEnd = if (last) corner else 4.dp,
     )
-    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(modifier, shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -242,9 +257,9 @@ private fun DeviceRow(device: DeviceItem, model: AppModel, actions: HomeActions,
 
 /** No devices yet: searching, with what to try. */
 @Composable
-private fun LookingForDevices(openPair: () -> Unit) {
+private fun LookingForDevices(openPair: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(16.dp))
             .padding(20.dp),
@@ -373,8 +388,10 @@ fun TransferCard(item: TransferItem, model: AppModel, actions: HomeActions, modi
         if (item.isActive && fraction != null) {
             Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val progressLabel = if (item.direction == Direction.SENDING) "Sending progress" else "Receiving progress"
+                // Progress arrives in steps; glide between them.
+                val shown by animateFloatAsState(fraction, label = "progress")
                 LinearProgressIndicator(
-                    progress = { fraction },
+                    progress = { shown },
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = progressLabel },
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -384,7 +401,7 @@ fun TransferCard(item: TransferItem, model: AppModel, actions: HomeActions, modi
             }
         }
         when (item.followUp) {
-            FollowUp.SHOW_FILES -> OutlinedButton(onClick = actions.openDownloads) { Text("Open Downloads") }
+            FollowUp.SHOW_FILES -> OutlinedButton(onClick = actions.openDownloads) { Text("Open folder") }
             FollowUp.TRY_AGAIN -> OutlinedButton(onClick = { model.retry(item) }) { Text("Try again") }
             FollowUp.NETWORK_HELP -> OutlinedButton(onClick = actions.openWifiSettings) { Text("Wi-Fi settings") }
             FollowUp.NONE -> Spacer(Modifier.height(0.dp))

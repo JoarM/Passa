@@ -125,13 +125,22 @@ class TransferItem(
 
     val isActive: Boolean get() = severity == Severity.IN_PROGRESS
 
-    internal fun progress(done: ULong, total: ULong, bytesPerSecond: ULong) {
+    private var timeLeftSince = 0L
+
+    internal fun progress(done: ULong, total: ULong, bytesPerSecond: ULong, now: Long = System.nanoTime()) {
         bytesDone = done
         bytesTotal = total
         fraction = if (total == 0uL) null else minOf(1f, (done.toDouble() / total.toDouble()).toFloat())
         progressText = "${Format.size(done)} of ${Format.size(total)}"
-        val left = Format.timeLeft(done, total, bytesPerSecond)
-        timeLeftText = left
+        // The estimate moves with every report: change it only every few seconds.
+        val estimate = Format.timeLeft(done, total, bytesPerSecond)
+        if (estimate.isEmpty() || timeLeftText.isEmpty() || now - timeLeftSince >= Format.TIME_LEFT_HOLD_NANOS) {
+            if (estimate != timeLeftText) {
+                timeLeftText = estimate
+            }
+            timeLeftSince = now
+        }
+        val left = timeLeftText
         speedText = if (left.isEmpty()) Format.speed(bytesPerSecond) else "${Format.speed(bytesPerSecond)} · $left"
     }
 

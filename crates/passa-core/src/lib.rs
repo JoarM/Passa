@@ -198,6 +198,15 @@ impl PassaCore {
         let _ = self.command(Command::SetReceiving(enabled));
     }
 
+    /// Whether other devices are told about this one, for apps that can't
+    /// receive while they're in the background (Android, unless it keeps
+    /// receiving in the background). Off says goodbye, so other devices drop
+    /// this one at once; on announces it again. Not saved, and on at start.
+    /// Doesn't change the receiving setting, and devices are still found.
+    pub fn set_visible(&self, visible: bool) {
+        let _ = self.command(Command::SetVisible(visible));
+    }
+
     pub fn set_device_name(&self, name: String) {
         let _ = self.command(Command::SetDeviceName(name));
     }

@@ -20,13 +20,16 @@ use passa_protocol::limits::{
 };
 use socket2::{Domain, Protocol, SockRef, Socket, Type};
 use tokio::net::UdpSocket;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 use crate::announce::{self, Announcement};
 use crate::peer::{Sighting, Source};
 use crate::{LocalDevice, SourceEvent};
+
+/// How long stopping waits for the goodbye to go out.
+const GOODBYE_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// Replies to one device's `reply_requested` at most this often.
 const MIN_REPLY_INTERVAL: Duration = Duration::from_secs(1);
@@ -67,6 +70,8 @@ pub(crate) enum UdpCommand {
     SetLocal(LocalDevice),
     SetAdvertising(bool),
     NetworkChanged,
+    /// Says goodbye if advertising, then ends the task.
+    Stop(oneshot::Sender<()>),
 }
 
 /// A running UDP source.
@@ -105,9 +110,25 @@ impl UdpSource {
         let _ = self.commands.send(command);
     }
 
-    pub(crate) fn stop(self) {
+    /// Says goodbye (so peers drop us at once, protocol.md §3.2) and stops.
+    pub(crate) async fn stop(self) {
+        let (tx, rx) = oneshot::channel();
+        if self.commands.send(UdpCommand::Stop(tx)).is_ok() {
+            let _ = tokio::time::timeout(GOODBYE_TIMEOUT, rx).await;
+        }
         self.task.abort();
     }
+}
+
+/// Which announcement to send.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// On startup or a network change: asks peers to reply.
+    Hello,
+    /// The periodic one, and replies.
+    Periodic,
+    /// Advertising stopped: peers drop this device.
+    Leaving,
 }
 
 /// An IPv4 interface to announce on.
@@ -131,7 +152,7 @@ struct State {
 impl State {
     async fn run(mut self, mut commands: mpsc::UnboundedReceiver<UdpCommand>) {
         if self.advertising {
-            self.announce_everywhere(true).await;
+            self.announce_everywhere(Kind::Hello).await;
         }
         let mut ticker =
             tokio::time::interval_at(Instant::now() + self.config.interval, self.config.interval);
@@ -140,6 +161,13 @@ impl State {
         loop {
             tokio::select! {
                 command = commands.recv() => match command {
+                    Some(UdpCommand::Stop(done)) => {
+                        if self.advertising {
+                            self.announce_everywhere(Kind::Leaving).await;
+                        }
+                        let _ = done.send(());
+                        return;
+                    }
                     Some(command) => self.handle(command).await,
                     None => return,
                 },
@@ -152,7 +180,7 @@ impl State {
                     self.datagram(&send_buffer[..len], from).await;
                 }
                 _ = ticker.tick() => if self.advertising {
-                    self.announce_everywhere(false).await;
+                    self.announce_everywhere(Kind::Periodic).await;
                 },
             }
         }
@@ -163,23 +191,26 @@ impl State {
             UdpCommand::SetLocal(local) => {
                 self.local = local;
                 if self.advertising {
-                    self.announce_everywhere(false).await;
+                    self.announce_everywhere(Kind::Periodic).await;
                 }
             }
             UdpCommand::SetAdvertising(advertising) => {
-                let started = advertising && !self.advertising;
-                self.advertising = advertising;
-                if started {
-                    self.announce_everywhere(true).await;
+                if advertising && !self.advertising {
+                    self.advertising = true;
+                    self.announce_everywhere(Kind::Hello).await;
+                } else if !advertising && self.advertising {
+                    self.announce_everywhere(Kind::Leaving).await;
+                    self.advertising = false;
                 }
             }
             UdpCommand::NetworkChanged => {
                 self.interfaces = ipv4_interfaces();
                 join_groups(&self.listen, self.config.group, &self.interfaces);
                 if self.advertising {
-                    self.announce_everywhere(true).await;
+                    self.announce_everywhere(Kind::Hello).await;
                 }
             }
+            UdpCommand::Stop(_) => unreachable!("handled in run"),
         }
     }
 
@@ -188,6 +219,12 @@ impl State {
             return;
         };
         if announcement.device_id == self.local.device_id {
+            return;
+        }
+        if announcement.leaving {
+            let _ = self
+                .events
+                .send(SourceEvent::Gone(announcement.device_id, Source::Udp));
             return;
         }
         let now = Instant::now();
@@ -204,7 +241,7 @@ impl State {
             && self.advertising
             && self.may_reply(announcement.device_id, now)
         {
-            let reply = self.announcement(false);
+            let reply = self.announcement(Kind::Periodic);
             let _ = self.send.send_to(&reply, from).await;
         }
     }
@@ -225,21 +262,22 @@ impl State {
         }
     }
 
-    fn announcement(&self, reply_requested: bool) -> Vec<u8> {
+    fn announcement(&self, kind: Kind) -> Vec<u8> {
         announce::encode(&Announcement {
             device_id: self.local.device_id,
             name: self.local.name.clone(),
             device_type: self.local.device_type,
             port: self.local.port,
-            reply_requested,
+            reply_requested: kind == Kind::Hello,
+            leaving: kind == Kind::Leaving,
         })
     }
 
     /// Sends to the multicast group and broadcast address on every
     /// interface, and to the extra targets. Send errors are ignored: an
     /// interface may have gone away.
-    async fn announce_everywhere(&self, reply_requested: bool) {
-        let datagram = self.announcement(reply_requested);
+    async fn announce_everywhere(&self, kind: Kind) {
+        let datagram = self.announcement(kind);
         let port = self.config.port;
         for interface in &self.interfaces {
             if self.config.multicast {
