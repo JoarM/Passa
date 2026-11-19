@@ -83,6 +83,9 @@ class AppController(private val app: Application) : DefaultLifecycleObserver {
     private var started = false
     private var inFront = false
 
+    /** Passa is the top app: not under the recent apps screen, another app's dialog or split screen's other half. */
+    private var focused = false
+
     init {
         try {
             val storage = MediaStoreStorage(app.contentResolver)
@@ -164,6 +167,17 @@ class AppController(private val app: Application) : DefaultLifecycleObserver {
     // runs (a transfer, or receiving in the background). Otherwise Android
     // pauses it, so it tells other devices it's gone (they drop it at once)
     // and lets go of the multicast lock, which costs battery.
+    //
+    // "On screen" means the top app, not just started: in the recent apps
+    // screen Passa stays started (even resumed), and swiping it away there
+    // kills it without warning. Hiding when it loses the top spot sends the
+    // goodbye before that. Coming back announces it again.
+
+    /** From [MainActivity]: became the top app, or stopped being it. */
+    fun focusChanged(focused: Boolean) {
+        this.focused = focused
+        updatePresence()
+    }
 
     override fun onStart(owner: LifecycleOwner) {
         inFront = true
@@ -184,7 +198,7 @@ class AppController(private val app: Application) : DefaultLifecycleObserver {
     }
 
     private fun updatePresence() {
-        val reachable = started && (inFront || notifier?.keepsRunning == true)
+        val reachable = started && ((inFront && focused) || notifier?.keepsRunning == true)
         if (started) {
             model?.setVisible(reachable)
         }

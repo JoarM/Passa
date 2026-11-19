@@ -68,8 +68,10 @@ wrong or reads oddly.
 10. **Trust with codes.** (W) Remove trust for the phone in settings, then on
     an offer from it choose Trust…. Both screens show the same 6-digit code.
 11. **Leaving and closing.** (P) Go to the home screen: within a second or
-    two the phone is gone from the PC's list; open Passa and it's back. (W)
-    Quit Passa from the tray: it's gone from the phone at once.
+    two the phone is gone from the PC's list; open Passa and it's back. Open
+    the recent apps screen: it's gone again; swipe Passa away there and it
+    stays gone. (W) Quit Passa from the tray: it's gone from the phone at
+    once.
 12. **Receive with Passa closed.** (P) Settings › turn on "Receive with
     Passa closed", then go to the home screen and turn the screen off. A
     "Ready to receive" notification stays. After a few minutes, (W) send a

@@ -28,6 +28,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // In the recent apps screen Passa can stay resumed; losing the top spot
+    // is the only sign before it's swiped away. Comes before onPause too.
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        controller.focusChanged(isTopResumedActivity)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)

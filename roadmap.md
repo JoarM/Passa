@@ -279,8 +279,10 @@ Found by the Android ↔ Windows test (docs/android-windows-test.md) on an Andro
 - [x] **Animations:** screens slide and fade (Material's shared axis); transfer cards and devices animate in, out and when they move; progress bars glide. With "Remove animations" on, screens just change.
 - [x] **Time left changed every second**, which made it hard to read. It now changes at most every 5 s, and between 10 s and a minute it's rounded to 5 s ("About 25 s left"). All apps.
 - [x] **A folder sent from Windows looked like loose files.** The folders were saved (Download/Passa/Album/2024/…), but "Open Downloads" opened the Downloads view, which on many phones lists every download in one flat list. "Open folder" (and Open on the notification) now opens Downloads › Passa in the Files app as a folder, and falls back to the Downloads view.
+- [x] **Swiping Passa away in the recent apps screen left it listed** (found retesting part 4, 2026-11-18). There Passa stays started, even resumed, so it never hid, and the swipe kills it without warning. It now hides as soon as it stops being the top app (`onTopResumedActivityChanged`), which comes first, and shows again when it's back on top. The catch: in split screen it's hidden while the other app has focus. With "Receive with Passa closed" on, the service keeps it running after the swipe, so it stays listed and can receive, as intended. Force stop (App info) and a phone that kills Passa outright can't say goodbye: then it's dropped when its announcements expire (90 s).
 - [x] Fixed in passa-cli: sending to an address could go to another device found at the same moment. It now waits for the device at that address.
-- [ ] Confirm part 4 passes on GitHub.
+- [x] Confirm part 4 passes on GitHub (`1d4cb1d`).
+- [ ] Confirm the recent apps fix passes on GitHub.
 
 #### Milestone 10: iOS (SwiftUI)
 
